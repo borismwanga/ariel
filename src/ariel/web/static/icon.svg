@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#0A0A0A"/>
+  <!-- Uranus with its tilted ring, and Ariel on its orbit -->
+  <ellipse cx="32" cy="32" rx="25" ry="9" transform="rotate(-62 32 32)" fill="none" stroke="#555555" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="9" fill="none" stroke="#AAAAAA" stroke-width="2"/>
+  <circle cx="43.5" cy="10" r="3.5" fill="#FFFFFF"/>
+</svg>

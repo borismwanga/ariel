@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Ariel</title>
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Bold.ttf); font-weight: 700; }
+  /* OrreryOS V1, palette A (orreryOS/design-system/dist/tokens.css) */
+  :root {
+    --o-bg: #0A0A0A; --o-surface: #121212; --o-hover: #1D1D1D; --o-line: #2A2A2A;
+    --o-disabled: #3A3A3A; --o-faint: #555555; --o-muted: #666666; --o-header: #888888;
+    --o-key: #AAAAAA; --o-text: #E0E0E0; --o-bright: #FFFFFF; --o-accent: #FFFFFF;
+    --o-highlight: rgba(255, 255, 255, 0.09); --o-warn: #E6C97A; --o-danger: #FF5555;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--o-bg); color: var(--o-text);
+    font: 14px/1.6 "JetBrains Mono", ui-monospace, monospace;
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  }
+  header, footer { max-width: 760px; width: 100%; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 16px; padding-top: 16px; color: var(--o-header); }
+  header h1 { font-size: inherit; font-weight: 400; margin: 0; flex: 1; letter-spacing: .02em; }
+  .rule { border-top: 1px solid var(--o-line); margin: 8px 0; }
+  button, .toggle {
+    font: inherit; color: var(--o-key); background: none; border: 1px solid var(--o-line);
+    padding: 2px 8px; cursor: pointer; text-transform: uppercase;
+  }
+  button:hover, .toggle:hover { background: var(--o-hover); color: var(--o-bright); }
+  button:focus-visible, textarea:focus-visible, input:focus-visible, .toggle:focus-within {
+    outline: 1px solid var(--o-accent); outline-offset: 2px;
+  }
+  .toggle input { position: absolute; opacity: 0; }
+  .toggle:has(input:checked) { background: var(--o-highlight); color: var(--o-bright); }
+  main { flex: 1; overflow-y: auto; }
+  #log { max-width: 760px; margin: 0 auto; padding: 8px 0 24px; }
+  .msg { margin: 0 0 20px; }
+  .who { color: var(--o-key); font-size: 12px; letter-spacing: .04em; }
+  .who .meta { color: var(--o-muted); }
+  .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.boris .body { color: var(--o-header); }
+  .msg.error .body { color: var(--o-danger); }
+  .caret::after { content: "▍"; color: var(--o-muted); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  footer { padding-bottom: 12px; }
+  form { display: flex; gap: 8px; align-items: flex-start; }
+  .prompt { color: var(--o-accent); padding-top: 4px; }
+  textarea, input[type=password] {
+    flex: 1; font: inherit; color: var(--o-bright); background: var(--o-surface);
+    border: 1px solid var(--o-line); padding: 4px 8px; resize: none; max-height: 40vh;
+  }
+  .caption { color: var(--o-muted); font-size: 12px; margin-top: 6px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>// ARIEL.0xL13 — <span id="state">M1</span></h1>
+  <label class="toggle" title="Send the next message to the deeper model"><input type="checkbox" id="deep">THINK.DEEP</label>
+  <button id="new" type="button" title="Start a new conversation">NEW</button>
+</header>
+<div class="rule" style="max-width:760px;width:100%;margin:8px auto"></div>
+<main><div id="log" aria-live="polite"></div></main>
+<footer>
+  <div class="rule"></div>
+  <form id="chat" hidden>
+    <span class="prompt" aria-hidden="true">▸</span>
+    <textarea id="text" rows="1" placeholder="Talk to Ariel" autocomplete="off" aria-label="Message"></textarea>
+    <button type="submit">SEND</button>
+  </form>
+  <form id="login" hidden>
+    <span class="prompt" aria-hidden="true">▸</span>
+    <input type="password" id="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
+    <button type="submit">ENTER</button>
+  </form>
+  <div class="caption" id="caption">ENTER — SEND · SHIFT+ENTER — NEW LINE</div>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = $("log");
+const MODEL_NAMES = { "claude-sonnet-5-5": "SONNET 5.5", "claude-opus-5-5": "OPUS 5.5", "claude-haiku-5-5": "HAIKU 5.5" };
+let busy = false;
+
+const clock = (t) => new Date(t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+function add(role, text, meta = "") {
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  const who = document.createElement("div");
+  who.className = "who";
+  who.textContent = role === "boris" ? "BORIS" : role === "error" ? "ERROR" : "ARIEL";
+  const m = document.createElement("span");
+  m.className = "meta";
+  m.textContent = meta ? "  " + meta : "";
+  who.append(m);
+  const body = document.createElement("div");
+  body.className = "body";
+  body.textContent = text;
+  el.append(who, body);
+  log.append(el);
+  scroll();
+  return { body, meta: m };
+}
+
+function scroll() { document.querySelector("main").scrollTop = 1e9; }
+
+async function load() {
+  const r = await fetch("/api/conversation");
+  if (r.status === 401) { $("login").hidden = false; $("caption").textContent = "SIGN.IN — PASSWORD"; $("password").focus(); return; }
+  $("login").hidden = true; $("chat").hidden = false;
+  $("caption").textContent = "ENTER — SEND · SHIFT+ENTER — NEW LINE";
+  const { messages } = await r.json();
+  log.replaceChildren();
+  for (const m of messages) {
+    add(m.role === "user" ? "boris" : "ariel", m.text,
+        clock(m.at) + (m.model ? " · " + (MODEL_NAMES[m.model] || m.model) : ""));
+  }
+  $("text").focus();
+}
+
+async function send(text) {
+  busy = true;
+  add("boris", text, clock(Date.now() / 1000));
+  const reply = add("ariel", "");
+  reply.body.classList.add("caret");
+  const deep = $("deep").checked;
+  let ok = false;
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, deep }),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        const event = /^event: (.*)$/m.exec(chunk)?.[1];
+        const data = JSON.parse(/^data: (.*)$/m.exec(chunk)?.[1] || "{}");
+        if (event === "delta") { reply.body.textContent += data.text; scroll(); }
+        if (event === "done") {
+          ok = data.stop_reason !== "refusal";
+          reply.meta.textContent = "  " + clock(Date.now() / 1000) + " · " + (MODEL_NAMES[data.model] || data.model);
+          if (!ok) reply.body.textContent ||= "(Ariel couldn't answer that one. Nothing was saved; try rephrasing.)";
+        }
+        if (event === "error") add("error", data.message + " — nothing was saved, try again.");
+      }
+    }
+  } catch (e) {
+    add("error", e.message + " — nothing was saved, try again.");
+  } finally {
+    reply.body.classList.remove("caret");
+    if (!ok) $("text").value ||= text;
+    $("deep").checked = false;
+    busy = false;
+  }
+}
+
+$("chat").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || busy) return;
+  $("text").value = ""; grow();
+  send(text);
+});
+$("text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("chat").requestSubmit(); }
+});
+function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+$("text").addEventListener("input", grow);
+
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await fetch("/api/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: $("password").value }),
+  });
+  $("password").value = "";
+  if (r.ok) load(); else $("caption").textContent = "SIGN.IN — WRONG PASSWORD";
+});
+
+$("new").addEventListener("click", async () => {
+  if (busy) return;
+  await fetch("/api/conversation/new", { method: "POST" });
+  load();
+});
+
+load();
+</script>
+</body>
+</html>

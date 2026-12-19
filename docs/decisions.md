@@ -164,6 +164,23 @@ Proposed defaults, to tune with use:
 - Each nudge must say *why now*.
 - Phone notifications go through **Thebe** (ntfy), which already exists on Jupiter.
 
+## D8 · Conversation model: Sonnet 5.5
+**Decided 2026-12-19.** Ariel talks on **Claude Sonnet 5.5** (`low` effort). THINK.DEEP sends a single
+turn to Opus 5.5 at `medium`.
+
+- **Evidence:** taste test 1 (cloud) and the local taste test, both in `~/ariel-data/taste/` on Uranus.
+  - Opus held the character best.
+  - Sonnet was good, at about half the cost.
+  - Haiku copied the bible's example lines and invented a detail.
+- **Local models on 8 GB fail as Ariel.**
+  - `gemma3:4b` invented a shared past and copied example lines.
+  - `qwen3.5:4b` was slow (10.8 s median), mishandled languages, was sometimes rude, and used 4.3 GB.
+- **What runs where in V0/V1:**
+  - Local: storage, memory search, travel rules and routing.
+  - Cloud: every word she writes.
+  - A local conversation lane waits for the hardware upgrade and has to pass the same taste test.
+- **Reviewed again** after the M2 trial, once real costs and real conversations exist.
+
 ## D7 · Other people at home
 **Open.** Deferred. This has to be settled before any ambient listening (V3): multi-user handling,
 consent, and never storing other people's speech.

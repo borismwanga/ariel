@@ -146,6 +146,9 @@ Prices per million tokens, input / output:
 A conversation turn is about 6K cached tokens plus about 6K fresh ones in, and about 1.2K out (thinking
 included).
 
+**Decided ([D8](decisions.md#d8--conversation-model-sonnet-55)): conversation on Sonnet 5.5**, with Opus
+5.5 on demand. The tiers below were the options.
+
 | Tier | Conversation | Reflection | Nightly (Batch, half price) | 10 turns/day | 30 turns/day |
 |---|---|---|---|---|---|
 | Premium | Opus 5.5 | Opus 5.5 | Opus 5.5 | ~$20 / month | ~$60 / month |
@@ -220,7 +223,7 @@ Nudges (V1) will use Thebe (ntfy).
 | Service | `launchd` agent that starts at boot and restarts on crash |
 | Code | Git clone of this repo at `~/ariel`, updated with `git pull` |
 | Data | `~/ariel-data/` (database, logs). Never in git, covered by FileVault. |
-| Secrets | API key in the macOS Keychain, not in a file |
+| Secrets | `~/ariel-data/secrets.env`, mode 600, on the FileVault disk. The Keychain was tried and dropped: it's locked in SSH sessions, and Uranus is run over SSH. |
 | Backups | Nightly SQLite snapshot, encrypted (`age`), copied to Sol. Restore is tested. |
 | Monitoring | Health endpoint watched by Callisto (Uptime Kuma); a card in Orrery Home |
 

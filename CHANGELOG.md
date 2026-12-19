@@ -2,6 +2,65 @@
 
 Newest first.
 
+## 2026-12-19 (M1 · model decided)
+- **Local taste test** ([bench/taste_local.py](bench/taste_local.py)) on Uranus:
+  - `gemma3:4b`: invented a shared past and copied example lines.
+  - `qwen3.5:4b`: 10.8 s median, wrong languages, sometimes harsh, 4.3 GB of RAM.
+
+  Neither can be Ariel on 8 GB. Local conversation waits for the hardware upgrade.
+- **D8: Sonnet 5.5 is Ariel's conversation model** (chosen by me, on cost). Opus 5.5 stays available
+  through THINK.DEEP.
+
+## 2026-12-19 (M1 · first words, taste test 1)
+- API key and login password stored. Smoke test: two turns, English then French. She was honest that
+  she knows nothing yet, and the second turn read 2,309 tokens from cache.
+- **Taste test 1** (8 scenarios, effort `low`; report in `~/ariel-data/taste/` on Uranus).
+  - Cost: Haiku $0.002, Sonnet $0.034, Opus $0.071.
+  - **Opus** holds the character best: timing, restraint ("I've said my bit and I won't repeat it"),
+    and the smartest planning.
+  - **Sonnet** is good but more assistant-like: it footnoted a joke with a memory disclaimer, re-asked a
+    skipped question, and made one French slip.
+  - **Haiku** copied example lines from the bible, answered English in French, and invented "you asked
+    for my real opinion".
+  - New recommendation: Opus for conversation, Haiku for reflection, Sonnet for the nightly pass.
+    Waiting for the user's decision.
+- Character bible: three fixes from the test (let skipped questions go, no disclaimers that break a
+  joke, never reuse example wording).
+- **Ariel runs as a service on Uranus** (LaunchAgent `lan.sol.ariel`, `/health` OK on the Mac itself).
+  The firewall step is corrected: the process is Homebrew's inner `Python.app`.
+- **Ariel is reachable:** `http://192.168.1.48:8740` and `https://ariel.sol.lan` (NPM proxy host added
+  by the user). Gotcha: after the firewall exception was added, Ariel stayed blocked until the service
+  was restarted, because the exception only covers newly opened sockets. Added to the deploy guide.
+
+## 2026-12-19 (M1 · Voice)
+- **Character bible** [persona/ariel.md](persona/ariel.md), first draft. Open question in it: does she
+  ever call me "Peter"? [persona/capabilities.md](persona/capabilities.md): what she can do in M1 (talk
+  only, no memory between conversations), so she never claims abilities she doesn't have.
+- **Service** (Python 3.12, uv):
+  - The conversation loop with a frozen, cached system prompt. A per-turn system note gives the local
+    time and the channel.
+  - Streaming Claude calls with adaptive thinking and refusal fallback.
+  - Conversations stored append-only in SQLite, thinking blocks included. A turn is stored only once it
+    is complete, so failed or refused turns leave no trace.
+- **Models:** default Sonnet 5.5 at `low` effort. **THINK.DEEP** sends one turn to Opus 5.5 at `medium`.
+  Both are settings (`ARIEL_CHAT_MODEL`, …) until the taste test decides.
+- **Web app:**
+  - Chat UI in OrreryOS style (palette A, bundled JetBrains Mono, `// ARIEL.0xL13 — M1`), installable
+    as a PWA.
+  - Password login (scrypt hash in the Keychain), streaming replies.
+  - `/health` for Uptime Kuma.
+- **CLI:** `ariel serve`, `ariel chat` (terminal; `/deep` for one Opus reply), `ariel set-password`.
+- **Taste test** [bench/taste.py](bench/taste.py): 8 scenarios on Haiku, Sonnet and Opus, written side by
+  side with the cost of each.
+- **Tests:** 9 passing on Uranus (`uv run pytest`). Checked that the installed SDK (anthropic 2.23)
+  accepts every request parameter.
+- **Secrets moved from the Keychain to `~/ariel-data/secrets.env`** (mode 600). The login Keychain
+  refuses writes in SSH sessions ("User interaction is not allowed", exit 36). New command
+  `ariel set-key` reads the API key with hidden input.
+- **Deploy:** [deploy/uranus](deploy/uranus/README.md) (LaunchAgent `lan.sol.ariel`, port 8740). Code
+  is at `~/ariel` on Uranus. Waiting for the API key, the login password, the firewall exception and
+  the NPM proxy host.
+
 ## 2026-12-19 (models)
 - Architecture and Python agreed.
 - Model tiers added to [architecture §5](docs/architecture.md#5-reasoning-oberon-and-cost):

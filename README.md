@@ -17,7 +17,8 @@ across days, has opinions of her own, and knows when to stay quiet.
                      router     & nudges   & silence
 ```
 
-> **Status:** specification phase. Nothing is installed or built yet.
+> **Status:** M1 (personality, no memory yet) is built and tested. It's waiting for its API key and
+> deployment on Uranus ([deploy/uranus](deploy/uranus/README.md)).
 > Component moons are *proposed*: each one becomes a real moon only when it becomes a separate service
 > ([naming](docs/naming.md)).
 
@@ -31,6 +32,20 @@ across days, has opinions of her own, and knows when to stay quiet.
 | [docs/decisions.md](docs/decisions.md) | Decision log: what was decided, why, and what is still open |
 | [docs/naming.md](docs/naming.md) | How Ariel and Uranus fit the Sol naming convention |
 | [CHANGELOG.md](CHANGELOG.md) | Project log, newest first |
+| [persona/](persona/) | Ariel's character bible and current capabilities: her system prompt |
+| [deploy/uranus/](deploy/uranus/README.md) | How she runs on Uranus: setup, service, everyday commands |
+
+## Code
+
+```
+src/ariel/
+  conversation/   the turn loop and what Ariel sees on each turn
+  memory/         Miranda: conversation store (memory proper arrives in M2)
+  router/         Oberon: Claude calls
+  web/            chat UI (OrreryOS styled), login, streaming API
+bench/            embeddings.py (model choice), taste.py (M1 taste test)
+tests/            uv run pytest -q
+```
 
 ## Principles
 

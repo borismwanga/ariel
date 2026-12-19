@@ -1,0 +1,73 @@
+"""Settings from the environment; secrets from the environment or ~/ariel-data/secrets.env.
+
+Secrets live in a mode-600 file on the FileVault disk rather than the Keychain, because the login
+Keychain is locked in SSH sessions and Uranus is run headless over SSH.
+"""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+@dataclass(frozen=True)
+class Settings:
+    data_dir: Path
+    persona_dir: Path
+    host: str
+    port: int
+    timezone: str
+    chat_model: str
+    deep_model: str
+    chat_effort: str
+    deep_effort: str
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "ariel.db"
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        env = os.environ.get
+        return cls(
+            data_dir=Path(env("ARIEL_DATA_DIR", Path.home() / "ariel-data")).expanduser(),
+            persona_dir=Path(env("ARIEL_PERSONA_DIR", REPO / "persona")).expanduser(),
+            host=env("ARIEL_HOST", "127.0.0.1"),
+            port=int(env("ARIEL_PORT", "8740")),
+            timezone=env("ARIEL_TZ", "Europe/Brussels"),
+            chat_model=env("ARIEL_CHAT_MODEL", "claude-sonnet-5-5"),
+            deep_model=env("ARIEL_DEEP_MODEL", "claude-opus-5-5"),
+            chat_effort=env("ARIEL_CHAT_EFFORT", "low"),
+            deep_effort=env("ARIEL_DEEP_EFFORT", "medium"),
+        )
+
+
+def secrets_path() -> Path:
+    return Settings.from_env().data_dir / "secrets.env"
+
+
+def _read_file(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    pairs = (line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines() if "=" in line)
+    return {k.strip(): v.strip() for k, v in pairs}
+
+
+def read_secret(name: str, path: Path | None = None) -> str | None:
+    """Environment first (ARIEL_<NAME>), then the secrets file (`name=value` lines)."""
+    value = os.environ.get("ARIEL_" + name.upper().replace("-", "_"))
+    return value or _read_file(path or secrets_path()).get(name) or None
+
+
+def write_secret(name: str, value: str, path: Path | None = None) -> Path:
+    """Set one secret in the secrets file, which is created and kept readable by its owner only."""
+    path = path or secrets_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pairs = _read_file(path) | {name: value}
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.writelines(f"{k}={v}\n" for k, v in pairs.items())
+    os.replace(tmp, path)
+    return path

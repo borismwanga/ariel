@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Ariel as a LaunchAgent: runs as Boris (secrets in ~/ariel-data/secrets.env), restarts on crash.
+     Install: cp to ~/Library/LaunchAgents/ and `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/lan.sol.ariel.plist` -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>lan.sol.ariel</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/boris/ariel/.venv/bin/python</string>
+    <string>-m</string>
+    <string>ariel</string>
+    <string>serve</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/boris/ariel</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>ARIEL_HOST</key><string>0.0.0.0</string>
+    <key>ARIEL_PORT</key><string>8740</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>/Users/boris/ariel-data/logs/ariel.log</string>
+  <key>StandardErrorPath</key><string>/Users/boris/ariel-data/logs/ariel.log</string>
+</dict>
+</plist>
