@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import anthropic
@@ -15,6 +17,8 @@ from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, STATUSES
 from ariel.memory.store import Store
 from ariel.router.claude import Reply
 from ariel.web.auth import verify_password
+
+log = logging.getLogger(__name__)
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "ariel_session"
@@ -51,8 +55,25 @@ def check_choices(m: MemoryIn | MemoryEdit) -> None:
             raise HTTPException(422, f"{value!r} must be one of {allowed}")
 
 
-def create_app(ariel: Ariel, store: Store, password_hash: str | None) -> FastAPI:
-    app = FastAPI(title="Ariel", docs_url=None, redoc_url=None, openapi_url=None)
+EPISODE_CHECK = 5 * 60
+
+
+def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        async def diary():  # turn conversations that have gone quiet into diary entries (M4)
+            while True:
+                await asyncio.sleep(EPISODE_CHECK)
+                try:
+                    await episodes.run_due()
+                except Exception as e:
+                    log.warning("episode loop: %r", e)
+        task = asyncio.create_task(diary()) if episodes else None
+        yield
+        if task:
+            task.cancel()
+
+    app = FastAPI(title="Ariel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.exception_handler(ValueError)
@@ -128,7 +149,17 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None) -> FastAPI
 
     @app.get("/api/memories/summary", dependencies=[Depends(signed_in)])
     def summary() -> dict:
-        return {"proposed": len(memory.all(statuses=("proposed",)))}
+        return {"proposed": len(memory.all(statuses=("proposed",))), "reviews": len(memory.open_reviews())}
+
+    @app.get("/api/reviews", dependencies=[Depends(signed_in)])
+    def reviews() -> list[dict]:
+        return memory.open_reviews()
+
+    @app.post("/api/reviews/{rid}/resolve", dependencies=[Depends(signed_in)])
+    def resolve(rid: int) -> dict:
+        if not memory.resolve_review(rid):
+            raise HTTPException(404)
+        return {"resolved": rid}
 
     @app.get("/api/memories/feed", dependencies=[Depends(signed_in)])
     def feed() -> list[dict]:

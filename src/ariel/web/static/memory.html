@@ -67,6 +67,11 @@
     <div id="queue"></div>
   </section>
 
+  <section class="queue">
+    <h2 id="reviews-title">// TO.REVIEW</h2>
+    <div id="reviews"></div>
+  </section>
+
   <section>
     <h2>// ALL</h2>
     <div class="bar">
@@ -117,7 +122,8 @@ async function api(path, options = {}) {
 function meta(m) {
   const when = m.valid_to ? date(m.valid_from) + " – " + date(m.valid_to) : "SINCE " + date(m.valid_from);
   const tags = m.tags.map((t) => "#" + t).join(" ");
-  const src = m.source.startsWith("reflection") ? "LEARNED" : m.source.startsWith("conversation") ? "TOLD" : "ADDED.BY.HAND";
+  const src = m.source.startsWith("reflection") ? "LEARNED" : m.source.startsWith("conversation") ? "TOLD"
+    : m.source.startsWith("episode") ? "DIARY" : "ADDED.BY.HAND";
   return [m.kind, m.stability, m.sensitivity].map((s) => s.toUpperCase()).join(" · ")
     + (tags ? " · " + tags : "") + " · " + when + " · " + src
     + (m.confidence < 1 ? " · CONF " + Math.round(m.confidence * 100) + "%" : "");
@@ -197,7 +203,23 @@ async function loadFeed() {
     e.content ?? el("span", { class: "empty" }, "(deleted)"))) : [el("div", { class: "empty" }, "NOTHING YET.")]));
 }
 
-function refresh() { loadQueue(); loadAll(); loadFeed(); }
+// Flags from the nightly consolidation: contradictions, stale or unclear memories. Fix the memories
+// below (edit, delete), then mark the review DONE.
+async function loadReviews() {
+  const items = await api("/api/reviews");
+  $("reviews-title").textContent = "// TO.REVIEW — " + items.length;
+  $("reviews").replaceChildren(...(items.length ? items.map((r) => {
+    const box = el("div", { class: "row" },
+      el("div", { class: "content" }, el("span", { class: "id" }, r.kind.toUpperCase() + "  "), r.note));
+    for (const m of r.memories) box.append(row(m, refresh));
+    box.append(el("div", { class: "actions" }, el("button", { onclick: async () => {
+      await api(`/api/reviews/${r.id}/resolve`, { method: "POST" }); refresh();
+    } }, "DONE")));
+    return box;
+  }) : [el("div", { class: "empty" }, "NOTHING TO REVIEW.")]));
+}
+
+function refresh() { loadQueue(); loadReviews(); loadAll(); loadFeed(); }
 
 for (const b of document.querySelectorAll("[data-status]")) {
   b.addEventListener("click", () => {

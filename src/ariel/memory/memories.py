@@ -68,10 +68,18 @@ CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE OF content ON memories BEG
     INSERT INTO memories_fts (memories_fts, rowid, content) VALUES ('delete', old.id, old.content);
     INSERT INTO memories_fts (rowid, content) VALUES (new.id, new.content);
 END;
+CREATE TABLE IF NOT EXISTS reviews (
+    id          INTEGER PRIMARY KEY,
+    kind        TEXT NOT NULL,   -- contradiction, stale, unclear (from the nightly consolidation)
+    memory_ids  TEXT NOT NULL,   -- JSON list
+    note        TEXT NOT NULL,
+    created_at  REAL NOT NULL,
+    resolved_at REAL
+);
 CREATE TABLE IF NOT EXISTS memory_events (
     id        INTEGER PRIMARY KEY,
     memory_id INTEGER NOT NULL,  -- no foreign key: the event outlives a deleted memory
-    action    TEXT NOT NULL,     -- created, proposed, approved, rejected, confirmed, edited, superseded, deleted
+    action    TEXT NOT NULL,     -- created, proposed, approved, rejected, confirmed, edited, merged, superseded, deleted
     detail    TEXT,              -- JSON; never the content of a deleted memory
     at        REAL NOT NULL
 );
@@ -105,8 +113,9 @@ class Memory:
     def add(self, content: str, kind: str = "semantic", stability: str = "stable",
             sensitivity: str = "normal", tags: list[str] | None = None, source: str = "manual",
             replaces: int | None = None, confidence: float = 1.0, confirmed: bool = True,
-            status: str = "active", evidence: str | None = None) -> int:
-        """Add a memory. Active with `replaces`: the old one is superseded now. Proposed: on approval."""
+            status: str = "active", evidence: str | None = None, at: float | None = None) -> int:
+        """Add a memory. Active with `replaces`: the old one is superseded now. Proposed: on approval.
+        `at`: when it became true, if not now (an episode starts when its conversation did)."""
         content = content.strip()
         if not content:
             raise ValueError("empty memory")
@@ -124,7 +133,7 @@ class Memory:
                 "INSERT INTO memories (kind, content, status, stability, sensitivity, tags, source, confidence,"
                 " confirmed, valid_from, created_at, replaces, evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (kind, content, status, stability, sensitivity, json.dumps(sorted(set(tags or []))), source,
-                 confidence, int(confirmed), now, now, replaces, evidence),
+                 confidence, int(confirmed), at or now, now, replaces, evidence),
             ).lastrowid
             if vector is not None:
                 self.db.execute("INSERT INTO memories_vec (rowid, embedding) VALUES (?, ?)",
@@ -193,6 +202,41 @@ class Memory:
             self._event(mid, "edited", {"fields": sorted(changes)})
         return True
 
+    def merge(self, keep: int, duplicate: int) -> bool:
+        """A duplicate found by the nightly consolidation becomes history of the memory kept."""
+        a, b = self.get(keep), self.get(duplicate)
+        if not (a and b and keep != duplicate and a["status"] == b["status"] == "active"
+                and a["kind"] == b["kind"]):
+            return False
+        with self.db:
+            self.db.execute("BEGIN")
+            self._supersede(duplicate, keep, time.time())
+            self._event(keep, "merged", {"duplicate": duplicate})
+        return True
+
+    def add_review(self, kind: str, memory_ids: list[int], note: str) -> int | None:
+        """Flag memories for Boris to look at; skipped if an open review already covers the same ids."""
+        ids = sorted(set(memory_ids))
+        if not ids or any(self.get(i) is None for i in ids):
+            return None
+        for r in self.open_reviews():
+            if r["memory_ids"] == ids:
+                return None
+        return self.db.execute(
+            "INSERT INTO reviews (kind, memory_ids, note, created_at) VALUES (?, ?, ?, ?)",
+            (kind, json.dumps(ids), note, time.time())).lastrowid
+
+    def open_reviews(self) -> list[dict]:
+        rows = self.db.execute("SELECT * FROM reviews WHERE resolved_at IS NULL ORDER BY id")
+        reviews = [{**dict(r), "memory_ids": json.loads(r["memory_ids"])} for r in rows]
+        for r in reviews:
+            r["memories"] = [m for i in r["memory_ids"] if (m := self.get(i))]
+        return reviews
+
+    def resolve_review(self, rid: int) -> bool:
+        return bool(self.db.execute("UPDATE reviews SET resolved_at = ? WHERE id = ? AND resolved_at IS NULL",
+                                    (time.time(), rid)).rowcount)
+
     def delete(self, mid: int) -> bool:
         with self.db:
             self.db.execute("BEGIN")
@@ -233,6 +277,20 @@ class Memory:
             f"SELECT * FROM memories WHERE status = 'active' AND (stability = 'core' OR kind = 'procedural')"
             f" AND sensitivity IN {sql_in(PROFILE_TRAVELS)} ORDER BY kind DESC, id")
         return [as_dict(r) for r in rows]
+
+    def episodes(self, start: float, end: float, travels: tuple[str, ...] = TRAVELS) -> list[dict]:
+        """Conversation episodes that started in [start, end), oldest first."""
+        rows = self.db.execute(
+            f"SELECT * FROM memories WHERE kind = 'episodic' AND status = 'active' AND source LIKE 'episode:%'"
+            f" AND valid_from >= ? AND valid_from < ? AND sensitivity IN {sql_in(travels)} ORDER BY valid_from",
+            (start, end))
+        return [as_dict(r) for r in rows]
+
+    def recent_episodes(self, n: int = 3) -> list[dict]:
+        rows = self.db.execute(
+            f"SELECT * FROM memories WHERE kind = 'episodic' AND status = 'active' AND source LIKE 'episode:%'"
+            f" AND sensitivity IN {sql_in(PROFILE_TRAVELS)} ORDER BY valid_from DESC LIMIT ?", (n,))
+        return [as_dict(r) for r in reversed(rows.fetchall())]
 
     def feed(self, limit: int = 50) -> list[dict]:
         """What happened to memory recently, newest first, for the Learned page."""

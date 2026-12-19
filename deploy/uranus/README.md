@@ -4,7 +4,7 @@
 |---|---|
 | Code | `~/ariel` (for now synced from Earth with `tar`; a git clone once Uranus has GitHub access) |
 | Python environment | `~/ariel/.venv`, built by `uv sync` (Python 3.12) |
-| Data | `~/ariel-data/` (`ariel.db`, `logs/`, `taste/`), never in git |
+| Data | `~/ariel-data/` (`ariel.db`, `logs/`, `taste/`, `backups/`, `nightly.json`), never in git |
 | Secrets | `~/ariel-data/secrets.env`, mode 600, on the FileVault disk: `anthropic-api-key`, `login-hash`. Not the Keychain, which is locked in SSH sessions. |
 | Service | LaunchAgent `lan.sol.ariel`, port 8740 |
 | Address | `https://ariel.sol.lan` through Io (NPM on Jupiter) → `192.168.1.48:8740` |
@@ -51,6 +51,56 @@ These steps need a real terminal (`ssh -t boris@192.168.1.48 "…"`) because the
    - **NPM, Advanced tab:** add `proxy_buffering off;` so replies stream word by word.
 6. **Monitoring:** add an HTTP monitor in Callisto (Uptime Kuma) on `http://192.168.1.48:8740/health`.
 
+## Nightly job and backups (M4)
+
+LaunchAgent `lan.sol.ariel.nightly` runs `ariel nightly` at **03:30**:
+
+1. **Diary entries** for conversations that have been quiet for 30 minutes. The running service also
+   does this every 5 minutes; this run is a catch-up.
+2. **Encrypted backup to Sol:**
+   - A consistent SQLite snapshot is taken and integrity-checked.
+   - It's encrypted with `age` (1.4, post-quantum key) to the public key in `secrets.env`
+     (`backup-recipient`).
+   - It's piped over SSH with `~/.ssh/ariel_backup` to Sol's receiver, which stores it in
+     `/var/backups/ariel/` and keeps the last 30.
+   - The unencrypted snapshot is deleted at once. The last 3 encrypted copies also stay in
+     `~/ariel-data/backups/`.
+3. **Consolidation** (Batch API, Sonnet): merges duplicates and flags contradictions and stale memories
+   for TO.REVIEW. If the batch isn't finished within 2 hours, the next night collects it.
+
+**Report:** `~/ariel-data/nightly.json` (last run) and `~/ariel-data/logs/nightly.log`. **Any failure is
+pushed to the phone** through Thebe (`sol-alerts`).
+
+### The backup key
+
+| Key | Where | What it does |
+|---|---|---|
+| age **public** key | `~/ariel-data/secrets.env` on Uranus | encrypts; useless for decrypting |
+| age **private** key | `C:\Users\boris\.ariel\backup-identity.txt` on **Earth only**. **Also keep a copy in a password manager.** | the only way to read a backup. If it's lost, every backup is lost. |
+| SSH upload key | `~/.ssh/ariel_backup` on Uranus | can only hand one file to Sol's receiver |
+
+### Restore
+
+Tested 2026-12-19: the copy on Sol decrypted, passed the integrity check, and matched the live
+database. Needs `age` 1.4 or later wherever you decrypt.
+
+```
+# 1. stop Ariel (on Uranus)
+launchctl bootout gui/$(id -u)/lan.sol.ariel
+# 2. fetch the backup you want from Sol to Uranus (from Earth)
+ssh root@192.168.1.45 'ls -1t /var/backups/ariel/'
+ssh root@192.168.1.45 'cat /var/backups/ariel/<file>' | ssh boris@192.168.1.48 'cat > /tmp/restore.db.age'
+# 3. decrypt with the key streamed from Earth (it never touches Uranus's disk)
+cat C:\Users\boris\.ariel\backup-identity.txt | ssh boris@192.168.1.48 "/opt/homebrew/bin/age -d -i /dev/stdin -o /tmp/restore.db /tmp/restore.db.age"
+# 4. on Uranus: check it, keep the current database aside, put the restored one in place
+sqlite3 /tmp/restore.db 'PRAGMA integrity_check'
+mv ~/ariel-data/ariel.db ~/ariel-data/ariel.db.before-restore
+rm -f ~/ariel-data/ariel.db-wal ~/ariel-data/ariel.db-shm
+mv /tmp/restore.db ~/ariel-data/ariel.db && rm /tmp/restore.db.age
+# 5. start Ariel again
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/lan.sol.ariel.plist
+```
+
 ## Everyday commands
 
 | Task | Command |
@@ -60,6 +110,9 @@ These steps need a real terminal (`ssh -t boris@192.168.1.48 "…"`) because the
 | Approval queue | `uv run ariel memory list --proposed` · `memory approve 12` · `memory reject 12` |
 | Search / add / delete a memory | `uv run ariel memory search "…"` · `memory add "Boris …" --stability core` · `memory delete 12` |
 | Calibrate effort and search | `uv run python bench/effort.py` (free) |
+| Diary entries now | `uv run ariel episodes` (`--quiet 0` includes conversations still going) |
+| Backup now | `uv run ariel backup` |
+| Whole nightly job now | `uv run ariel nightly`, or `launchctl kickstart gui/$(id -u)/lan.sol.ariel.nightly` |
 | Taste test (costs about $0.50) | `cd ~/ariel && uv run python bench/taste.py` |
 | Restart after an update | `launchctl kickstart -k gui/$(id -u)/lan.sol.ariel` |
 | Logs | `tail -f ~/ariel-data/logs/ariel.log` |

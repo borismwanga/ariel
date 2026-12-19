@@ -64,7 +64,7 @@
 </head>
 <body>
 <header>
-  <h1>// ARIEL.0xL13 — <span id="state">M3</span></h1>
+  <h1>// ARIEL.0xL13 — <span id="state">M4</span></h1>
   <a class="toggle" id="memory" href="/memory" style="text-decoration:none">MEMORY</a>
   <label class="toggle" title="Send the next message to the deeper model"><input type="checkbox" id="deep">THINK.DEEP</label>
   <button id="new" type="button" title="Start a new conversation">NEW</button>
@@ -118,9 +118,10 @@ function scroll() { document.querySelector("main").scrollTop = 1e9; }
 async function waiting() {
   const r = await fetch("/api/memories/summary");
   if (!r.ok) return;
-  const { proposed } = await r.json();
-  $("memory").textContent = proposed ? "MEMORY · " + proposed : "MEMORY";
-  $("memory").style.color = proposed ? "var(--o-warn)" : "";
+  const { proposed, reviews } = await r.json();
+  const n = proposed + reviews;
+  $("memory").textContent = n ? "MEMORY · " + n : "MEMORY";
+  $("memory").style.color = n ? "var(--o-warn)" : "";
 }
 
 // Memory activity, shown under Ariel's name: "REMEMBERED — m12 Boris …" / "RECALLED — 3 FOR "…"".

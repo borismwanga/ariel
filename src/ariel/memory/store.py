@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 MIGRATIONS = [
     ("conversations", "system", "TEXT"),  # JSON system blocks, frozen when the conversation starts
     ("messages", "extra", "TEXT"),        # JSON extra message fields, e.g. {"output_config": {...}}
+    ("conversations", "summarized_until", "INTEGER"),  # last message id covered by an episode (M4)
 ]
 
 
@@ -117,6 +118,35 @@ class Store:
         shown = ({"role": r["role"], "text": text_of(json.loads(r["content"])), "model": r["model"],
                   "at": r["created_at"]} for r in rows)
         return [m for m in shown if m["text"]]  # skips tool rounds, which carry no text
+
+    # episodes (M4)
+
+    def quiet_conversations(self, quiet_seconds: float) -> list[int]:
+        """Conversations idle for a while with messages no episode covers yet."""
+        rows = self.db.execute(
+            "SELECT c.id FROM conversations c WHERE c.last_at < ? AND EXISTS (SELECT 1 FROM messages m"
+            " WHERE m.conversation_id = c.id AND m.id > COALESCE(c.summarized_until, 0)) ORDER BY c.id",
+            (time.time() - quiet_seconds,))
+        return [r["id"] for r in rows]
+
+    def unsummarized(self, conversation_id: int) -> list[dict]:
+        """User and assistant text since the last episode, with message ids and times."""
+        rows = self.db.execute(
+            "SELECT m.id, m.role, m.content, m.created_at FROM messages m JOIN conversations c"
+            " ON c.id = m.conversation_id WHERE m.conversation_id = ? AND m.id > COALESCE(c.summarized_until, 0)"
+            " AND m.role != 'system' ORDER BY m.id", (conversation_id,))
+        lines = ({"id": r["id"], "role": r["role"], "text": text_of(json.loads(r["content"])),
+                  "at": r["created_at"]} for r in rows)
+        return [line for line in lines if line["text"]]
+
+    def mark_summarized(self, conversation_id: int, until: int | None = None) -> None:
+        """Mark messages up to `until` (default: all so far) as covered. Pass the last id actually
+        summarized, so messages that arrive while a summary is being written aren't skipped."""
+        if until is None:
+            until = self.db.execute("SELECT MAX(id) AS m FROM messages WHERE conversation_id = ?",
+                                    (conversation_id,)).fetchone()["m"]
+        self.db.execute("UPDATE conversations SET summarized_until = MAX(COALESCE(summarized_until, 0), ?)"
+                        " WHERE id = ?", (until or 0, conversation_id))
 
     # login sessions
 

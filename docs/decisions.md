@@ -203,6 +203,19 @@ before Ariel answers and sets her effort.
 **Kept on Uranus:** `embeddinggemma` only. `gemma3:4b` and `qwen3.5:4b` were deleted after failing the
 local taste test.
 
+## D10 · Backups: encrypted on Uranus, stored on Sol, key held by Boris
+**Decided 2026-12-19.**
+- **Nightly** (03:30): an SQLite snapshot, integrity-checked, then encrypted with `age` to Boris's
+  public key, then piped to Sol. Sol keeps 30 copies; Uranus keeps the last 3 encrypted copies.
+- **Neither Uranus nor Sol can decrypt.** The private key lives on Earth, and Boris keeps a copy in a
+  password manager. Losing it means losing every backup. That's the price of a backup nobody else can
+  read.
+- **Sol accepts uploads only through a forced-command key.** It can't open a shell, can't forward, can't
+  choose a file name, and the receiver refuses anything that isn't age-encrypted.
+- **Restore is tested**, not assumed (procedure in `deploy/uranus/README.md`).
+- **Later:** Saturn (TrueNAS) becomes the target when it exists. Sol's single NVMe is not a long-term
+  backup medium.
+
 ## D7 · Other people at home
 **Open.** Deferred. This has to be settled before any ambient listening (V3): multi-user handling,
 consent, and never storing other people's speech.

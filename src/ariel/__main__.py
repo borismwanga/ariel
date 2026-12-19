@@ -1,4 +1,4 @@
-"""Command line: serve, chat, memory (add / list / search / delete / reindex), set-key, set-password."""
+"""Command line: serve, chat, memory (…), episodes, nightly, backup, set-key, set-password."""
 
 import argparse
 import asyncio
@@ -8,6 +8,7 @@ import sys
 from ariel.config import Settings, read_secret, write_secret
 from ariel.conversation.turn import Ariel, Event
 from ariel.memory.embed import Embedder
+from ariel.memory.episodes import Episodes
 from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, Memory, describe
 from ariel.memory.reflection import Reflector
 from ariel.memory.store import Store
@@ -31,6 +32,10 @@ def build(settings: Settings) -> tuple[Ariel, Store]:
     return ariel, store
 
 
+def diary(ariel: Ariel) -> Episodes:
+    return Episodes(ariel.claude, ariel.store, ariel.memory, ariel.settings.timezone)
+
+
 def serve(settings: Settings) -> None:
     import uvicorn
 
@@ -40,8 +45,8 @@ def serve(settings: Settings) -> None:
     if not password_hash:
         sys.exit("No login password set. Run: ariel set-password")
     ariel, store = build(settings)
-    uvicorn.run(create_app(ariel, store, password_hash), host=settings.host, port=settings.port,
-                proxy_headers=True, forwarded_allow_ips="*")
+    uvicorn.run(create_app(ariel, store, password_hash, diary(ariel)), host=settings.host,
+                port=settings.port, proxy_headers=True, forwarded_allow_ips="*")
 
 
 async def chat(settings: Settings, new: bool) -> None:
@@ -140,6 +145,10 @@ def main() -> None:
         mem_sub.add_parser(name, help=text).add_argument("id", type=int)
     mem_sub.add_parser("reindex", help="embed memories added while Ollama was down")
 
+    ep = sub.add_parser("episodes", help="write diary entries for quiet conversations now")
+    ep.add_argument("--quiet", type=int, default=30, help="minutes of silence before a conversation counts (default 30)")
+    sub.add_parser("nightly", help="episodes, encrypted backup to Sol, consolidation (launchd runs it at 03:30)")
+    sub.add_parser("backup", help="encrypted backup to Sol, now")
     sub.add_parser("set-key", help="store the Anthropic API key")
     sub.add_parser("set-password", help="set the web login password")
     args = parser.parse_args()
@@ -151,6 +160,21 @@ def main() -> None:
         asyncio.run(chat(settings, args.new))
     elif args.command == "memory":
         memory_command(settings, args)
+    elif args.command == "episodes":
+        ariel, _ = build(settings)
+        for mid in asyncio.run(diary(ariel).run_due(quiet=args.quiet * 60)):
+            print(describe(ariel.memory.get(mid)))
+    elif args.command in ("nightly", "backup"):
+        import json
+
+        from ariel import nightly
+        if args.command == "backup":
+            print(json.dumps(nightly.backup(settings), indent=2))
+        else:
+            ariel, _ = build(settings)
+            report = nightly.run(settings, diary(ariel), ariel.memory)
+            print(json.dumps(report, indent=2, default=str))
+            sys.exit(1 if report["failures"] else 0)
     elif args.command == "set-key":
         set_key()
     else:

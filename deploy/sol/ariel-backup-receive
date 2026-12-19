@@ -1,0 +1,27 @@
+#!/bin/sh
+# Receives one encrypted Ariel backup on stdin and stores it. Installed on Sol as
+# /usr/local/bin/ariel-backup-receive and run ONLY as the forced command of Uranus's backup key:
+#   command="/usr/local/bin/ariel-backup-receive",restrict,from="192.168.1.48" ssh-ed25519 ... ariel-backup@uranus
+# The key can do nothing else: no shell, no forwarding, no choice of file name.
+# Backups are age-encrypted on Uranus; Sol never sees the plain database.
+set -eu
+DIR=/var/backups/ariel
+KEEP=30
+mkdir -p "$DIR"
+chmod 700 "$DIR"
+NAME="ariel-$(date +%Y-%m-%d-%H%M%S).db.age"
+umask 077
+cat > "$DIR/$NAME.part"
+if [ ! -s "$DIR/$NAME.part" ]; then
+  rm -f "$DIR/$NAME.part"
+  echo "refused: empty upload" >&2
+  exit 1
+fi
+if [ "$(head -c 21 "$DIR/$NAME.part")" != "age-encryption.org/v1" ]; then
+  rm -f "$DIR/$NAME.part"
+  echo "refused: not an age-encrypted file" >&2
+  exit 1
+fi
+mv "$DIR/$NAME.part" "$DIR/$NAME"
+ls -1t "$DIR"/ariel-*.db.age | tail -n +$((KEEP + 1)) | xargs -r rm -f
+echo "stored $NAME ($(stat -c %s "$DIR/$NAME") bytes, $(ls -1 "$DIR"/ariel-*.db.age | wc -l) kept)"

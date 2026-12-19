@@ -1,13 +1,17 @@
-"""Ariel's tools in M2: recall and remember. Declared from a conversation's first request and never
-changed mid-conversation (a changed tool list is a history edit).
+"""Ariel's tools: recall and remember (M2), episodes (M4). Declared from a conversation's first request
+and never changed mid-conversation (a changed tool list is a history edit; conversations started before
+a tool was added just lose their earlier thinking blocks, via drop_block).
 
 Tool inputs stream eagerly, so the server doesn't validate them: every input is checked here before
 anything touches the memory.
 """
 
 from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 
 from ariel.memory.memories import KINDS, STABILITIES, Memory, describe
+
+MAX_EPISODE_DAYS = 62
 
 TOOLS = [
     {
@@ -54,6 +58,21 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "episodes",
+        "description": (
+            "Read your diary: summaries of your past conversations with Boris between two dates (inclusive, "
+            "Boris's local dates, YYYY-MM-DD). Use it for 'yesterday', 'last week', 'what did we discuss "
+            "on…'. Today's date is in the system note. At most 62 days at a time."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {"start": {"type": "string"}, "end": {"type": "string"}},
+            "required": ["start", "end"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -65,9 +84,23 @@ class ToolOutcome:
 
 
 def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
-             evidence: str | None = None) -> ToolOutcome:
+             evidence: str | None = None, tz=None) -> ToolOutcome:
     if not isinstance(args, dict):
         return ToolOutcome("Invalid input: expected an object.", True, None)
+    if name == "episodes":
+        try:
+            start, end = date.fromisoformat(args.get("start", "")), date.fromisoformat(args.get("end", ""))
+        except (TypeError, ValueError):
+            return ToolOutcome("Invalid input: 'start' and 'end' must be dates like 2026-12-19.", True, None)
+        if end < start or (end - start).days > MAX_EPISODE_DAYS:
+            return ToolOutcome(f"Invalid range: end must be after start, at most {MAX_EPISODE_DAYS} days.",
+                               True, None)
+        lo = datetime.combine(start, time.min, tz).timestamp()
+        hi = datetime.combine(end + timedelta(days=1), time.min, tz).timestamp()
+        found = memory.episodes(lo, hi)
+        text = "\n".join(describe(m) for m in found) or "No diary entries for those dates."
+        return ToolOutcome(text, False, {"action": "recalled", "query": f"diary {start} → {end}",
+                                         "count": len(found)})
     if name == "recall":
         query = args.get("query")
         if not isinstance(query, str) or not query.strip():
@@ -93,4 +126,4 @@ def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
         note = f" It replaces m{replaces}, kept as history." if replaces else ""
         return ToolOutcome(f"Stored as m{mid}.{note}", False,
                            {"action": "remembered", "id": mid, "content": content.strip(), "replaces": replaces})
-    return ToolOutcome(f"Unknown tool '{name}'. Available: recall, remember.", True, None)
+    return ToolOutcome(f"Unknown tool '{name}'. Available: recall, remember, episodes.", True, None)

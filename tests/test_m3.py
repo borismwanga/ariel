@@ -133,7 +133,7 @@ def client(settings, store, memory):
 def test_inspector_api(client, memory):
     mid = client.post("/api/memories", json={"content": "Boris lives in Brussels.", "tags": ["home"]}).json()["id"]
     proposed = memory.add("Boris has a sister.", status="proposed")
-    assert client.get("/api/memories/summary").json() == {"proposed": 1}
+    assert client.get("/api/memories/summary").json() == {"proposed": 1, "reviews": 0}
     assert [m["id"] for m in client.get("/api/memories?status=proposed").json()] == [proposed]
     assert client.post(f"/api/memories/{proposed}/approve").json()["status"] == "active"
     assert client.post(f"/api/memories/{proposed}/approve").status_code == 409

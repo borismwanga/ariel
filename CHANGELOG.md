@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2026-12-19 (M4 · Continuity)
+- **Diary (episodes).** Once a conversation has been quiet for 30 minutes, Haiku writes a dated entry
+  (an episodic memory with topics and sensitivity). Small talk leaves no entry, and a conversation that
+  resumes gets an entry for the new part.
+  - The running service checks every 5 minutes, and the nightly job catches up.
+  - New conversations start with the last 3 entries ("Your last conversations").
+  - New **`episodes` tool**: diary entries by date ("yesterday", "last week").
+- **Nightly consolidation** ([memory/consolidation.py](src/ariel/memory/consolidation.py)): one Batch API
+  request to Sonnet at half price.
+  - Duplicates are merged automatically (the duplicate becomes history of the kept memory).
+  - Contradictions and stale or unclear memories go to **TO.REVIEW** on the Memory page.
+  - Every id is validated. Sealed memories and episodes are never sent.
+- **Encrypted backups to Sol** (D10).
+  - SQLite snapshot, integrity check, then `age` 1.4 (post-quantum key) to Boris's public key.
+  - Uploaded through a forced-command SSH key to `/var/backups/ariel/` on Sol (keeps 30).
+  - The private key is only on Earth.
+  - **Misuse tests refused** (shell, unencrypted upload, port forwarding).
+  - **Restore test passed** from Sol's copy: decrypted, integrity ok, identical counts to live.
+- **Nightly job** `ariel nightly` (LaunchAgent `lan.sol.ariel.nightly`, 03:30): diary, backup,
+  consolidation. Failures are pushed to the phone through Thebe (`sol-alerts`). Report in
+  `~/ariel-data/nightly.json`.
+- First full run on real data: 1 diary entry, backup stored on Sol, consolidation batch finished
+  (nothing to merge or flag), no failures. A repeated date in diary entries was fixed in the prompt.
+- CLI: `ariel episodes`, `ariel backup`, `ariel nightly`. Inspector: TO.REVIEW section, DIARY source.
+- Sol repo updated (receiver script, key, docs).
+- 37 tests.
+
 ## 2026-12-19 (M3 · Learning)
 - **Reflection** ([memory/reflection.py](src/ariel/memory/reflection.py)).
   - After each exchange (skipped for trivial messages), Haiku 5.5 reads the exchange together with

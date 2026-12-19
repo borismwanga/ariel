@@ -21,21 +21,24 @@ def load_prompt(path: Path) -> str:
     return HTML_COMMENT.sub("", path.read_text(encoding="utf-8")).strip()
 
 
-def profile_text(profile: list[dict]) -> str:
+def profile_text(profile: list[dict], episodes: list[dict] | None = None) -> str:
     facts = [describe(m) for m in profile if m["kind"] != "procedural"]
     rules = [describe(m) for m in profile if m["kind"] == "procedural"]
     lines = ["# What you know about Boris", ""]
     lines += [f"- {f}" for f in facts] or ["Nothing yet. Your memory is new; it fills as Boris tells you things."]
     if rules:
         lines += ["", "## How Boris wants you to behave", ""] + [f"- {r}" for r in rules]
+    if episodes:
+        lines += ["", "## Your last conversations (from your diary)", ""] + [f"- {describe(e)}" for e in episodes]
     return "\n".join(lines)
 
 
-def system_blocks(persona_dir: Path, profile: list[dict] | None = None) -> list[dict]:
+def system_blocks(persona_dir: Path, profile: list[dict] | None = None,
+                  episodes: list[dict] | None = None) -> list[dict]:
     blocks = [
         {"type": "text", "text": load_prompt(persona_dir / "ariel.md")},
         {"type": "text", "text": load_prompt(persona_dir / "capabilities.md")},
-        {"type": "text", "text": profile_text(profile or [])},
+        {"type": "text", "text": profile_text(profile or [], episodes)},
     ]
     blocks[-1]["cache_control"] = {"type": "ephemeral"}
     return blocks

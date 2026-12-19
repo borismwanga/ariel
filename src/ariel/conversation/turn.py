@@ -60,7 +60,7 @@ class Ariel:
         history = self.store.api_messages(conversation_id)
         system = self.store.system(conversation_id)
         if system is None:
-            system = system_blocks(s.persona_dir, self.memory.profile())
+            system = system_blocks(s.persona_dir, self.memory.profile(), self.memory.recent_episodes())
             self.store.freeze_system(conversation_id, system)
 
         level, reason = await asyncio.to_thread(self.effort.classify, text)
@@ -101,7 +101,8 @@ class Ariel:
                 break
             results = []
             for block in tool_uses:
-                outcome = run_tool(self.memory, block["name"], block.get("input"), conversation_id, evidence=text)
+                outcome = run_tool(self.memory, block["name"], block.get("input"), conversation_id,
+                                   evidence=text, tz=self.tz)
                 results.append({"type": "tool_result", "tool_use_id": block["id"], "content": outcome.result,
                                 **({"is_error": True} if outcome.is_error else {})})
                 if outcome.event:
