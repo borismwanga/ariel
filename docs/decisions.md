@@ -19,7 +19,7 @@ system. The full reasoning is in [naming.md](naming.md).
   recognition has to handle code-switching within a single sentence.
 
 ## D3 · Local-first, hybrid reasoning
-**Proposed 2026-12-19.** The rule is: **data stays home, thoughts can travel.**
+**Decided 2026-12-19.** The rule is: **data stays home, thoughts can travel.**
 
 The tension: all personal data must stay local, but local models are not accurate enough for the
 reasoning and personality we want. On an M1 with 8 GB, the largest model that fits next to everything
@@ -40,9 +40,9 @@ Proposed design:
 5. **Switching to local later is a configuration change.** When the hardware allows it (for example, a
    GPU on Sol), Oberon routes more to local models without changing anything else.
 
-This changes your original order, "local first, hybrid later". On this hardware, a purely local V0 would
-make Ariel feel like a weaker product than she is. I recommend hybrid reasoning from day one, with the
-data rules above.
+This replaces the original order, "local first, hybrid later". On this hardware, a purely local V0 would
+make Ariel feel like a weaker product than she is, so reasoning is hybrid from day one, with the data
+rules above.
 
 **Open:** which cloud provider and model, the default travel rules per sensitivity level, and a monthly
 budget.
@@ -50,8 +50,38 @@ budget.
 ## D4 · V0 host: MacBook Air M1 8 GB = Uranus
 **Decided 2026-12-19.**
 - The MacBook is dedicated to Ariel and takes the name **Uranus** (hostname `uranus`, DNS `uranus.sol.lan`).
-- **Open:** its IP address. `192.168.1.4` was given, but that is **Earth** (router reservation, see Sol's
-  changelog 2026-12-12). It needs its own router reservation and an AdGuard rewrite.
+- **IP: `192.168.1.48`.** SSH works with a key (`boris@`). To do: a router reservation and an AdGuard
+  rewrite for `uranus.sol.lan`.
+
+### Survey (2026-12-19, read-only)
+
+| Item | Found | Needed for Uranus |
+|---|---|---|
+| Name | `Boriss-MacBook-Air` | `uranus` |
+| macOS | 27.0, build `26A5406e` (beta) | A stable release. A beta OS on an always-on host is a risk. |
+| Chip / RAM | Apple M1, 8 GB, about 60 % free at idle | Fine for V0 with cloud reasoning and a small local helper model |
+| Disk | 228 GB, 89 GB free | OK |
+| Power | AC, battery 100 %. `sleep 1`, held off only by other processes. Amphetamine installed. | `sleep 0` on AC, `autorestart 1` after power loss, and a battery charge limit |
+| SSH | Works with a key. Server config is default, so passwords are also accepted. | Key only |
+| Firewall | Off | On, with an allowlist for Ariel's ports |
+| Tools | `git`, system Python 3.9, Python 3.14. Homebrew at `/opt/homebrew`, not on the PATH of SSH sessions. Node through nvm. | To decide when the architecture is set |
+| Already present | Ollama.app, Open WebUI.app, **`openclaw-gateway` running**, Tailscale, Parsec, Citrix Workspace, Brave, VS Code, Claude.app | Clean base (see below) |
+
+### Clean base (2026-12-19)
+I decided on a clean base. Removed:
+- **OpenClaw:** gateway LaunchAgent, npm packages (`openclaw`, `clawhub`, `clawdhub`), `~/.openclaw`
+  (config, memory, workspace, credentials) and its logs.
+  ⚠ Deleting the config does **not** revoke the Telegram bot token or the Anthropic credentials it
+  held. Revoke both at the source.
+- **Open WebUI:** the desktop app, the pipx venv with its data, the launcher and the secret key.
+- **Brave:** the app, profiles, caches, preferences, HTTP storage, the keychain item and the installer DMG.
+- **Citrix Workspace:** user part removed. The system part (app, 11 launchd services, system folders,
+  pkg receipts) is removed by `~/uranus-setup-1.sh`, which needs `sudo`. The same script renames the
+  Mac to `uranus`.
+
+Kept: **Ollama**, a candidate runtime for the local helper model (D3); Tailscale, which will be Ariel's
+way in from the iPhone and iPad; Parsec; VS Code; Claude.app.
+
 - Requirements for an always-on laptop: keep it plugged in with charge limiting for battery health, set
   it not to sleep on power, run SSH with a key only, and make sure it restarts cleanly after a power cut.
 - **Later:** Uranus moves to a VM on Sol. The name stays and only the hardware changes.
@@ -72,10 +102,27 @@ budget.
 Proposed order: **calendars → tasks and notes → mail → documents → devices**. Calendars bring the most
 continuity for the least risk.
 
-**Watch out: the work Microsoft 365 account.** Your employer's tenant may block third-party app
-registrations, or may require admin consent for them. Work data on a personal AI system may also break
-company policy. Check before connecting it. Until then, work context can come from what you tell Ariel
-directly.
+### Work account (Microsoft 365)
+
+The employer's tenant may block or require approval for third-party apps, and work data on a personal
+AI may break company policy.
+
+**Rejected: visual access** (Ariel reads a logged-in Outlook web or Citrix session from the screen).
+It would technically work, but:
+- It doesn't solve the policy question. The issue is work data reaching a personal system and a cloud
+  model, not the route it takes.
+- It sends *more* data out: whole screenshots instead of chosen fields.
+- It can look like getting around IT controls.
+- It is fragile: sessions expire, MFA and conditional access get in the way, and layouts change.
+
+**Proposed for V1: I am the bridge.**
+1. **Free/busy only:** if the tenant allows it, publish the work calendar as a free/busy feed. Ariel
+   sees *when* I'm busy and never *what*. That is enough for planning.
+2. **What I tell her:** work context comes from conversation, plus anything I choose to paste or share.
+   I decide item by item.
+3. **A `work` tag on memories:** work-sourced memories can have their own travel rule (D3) and can be
+   wiped as one block.
+4. **Ask IT.** If they approve proper access, it replaces 1–2.
 
 ## D6 · Initiative: both briefs and nudges
 **Decided 2026-12-19.** Ariel uses scheduled moments (a morning brief and a weekly review) *and*
