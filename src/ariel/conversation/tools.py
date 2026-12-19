@@ -64,7 +64,8 @@ class ToolOutcome:
     event: dict | None  # what the UI shows, e.g. {"action": "remembered", "id": 12, "content": "..."}
 
 
-def run_tool(memory: Memory, name: str, args: object, conversation_id: int) -> ToolOutcome:
+def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
+             evidence: str | None = None) -> ToolOutcome:
     if not isinstance(args, dict):
         return ToolOutcome("Invalid input: expected an object.", True, None)
     if name == "recall":
@@ -86,7 +87,7 @@ def run_tool(memory: Memory, name: str, args: object, conversation_id: int) -> T
                                True, None)
         try:
             mid = memory.add(content, kind, stability, sensitivity, tags,
-                             source=f"conversation:{conversation_id}", replaces=replaces)
+                             source=f"conversation:{conversation_id}", replaces=replaces, evidence=evidence)
         except ValueError as e:
             return ToolOutcome(f"Not stored: {e}.", True, None)
         note = f" It replaces m{replaces}, kept as history." if replaces else ""

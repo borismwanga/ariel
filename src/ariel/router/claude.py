@@ -8,6 +8,7 @@
 - Opus 5.5 and Sonnet 5.5 get server-side refusal fallback; Haiku 5.5 has none.
 """
 
+import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
@@ -34,6 +35,21 @@ class Claude:
     def __init__(self, api_key: str | None = None):
         # api_key None lets the SDK use ANTHROPIC_API_KEY or an `ant auth login` profile.
         self.client = anthropic.AsyncAnthropic(api_key=api_key)
+
+    async def structured(self, model: str, effort: str, system: str, prompt: str,
+                         schema: dict) -> tuple[dict | None, dict]:
+        """One background call whose answer must match a JSON schema. Returns (data or None, usage)."""
+        response = await self.client.messages.create(
+            model=model,
+            max_tokens=4000,
+            system=system,
+            messages=[{"role": "user", "content": prompt}],
+            output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+        )
+        if response.stop_reason in ("refusal", "max_tokens"):
+            return None, response.usage.to_dict()
+        text = next(b.text for b in response.content if b.type == "text")
+        return json.loads(text), response.usage.to_dict()
 
     async def stream(self, model: str, effort: str, system: list[dict], messages: list[dict],
                      tools: list[dict] | None = None) -> AsyncIterator[str | Reply]:

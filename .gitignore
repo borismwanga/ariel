@@ -7,14 +7,15 @@
 *.key
 *.pem
 
-# Ariel's memory and personal data live on the host, never in git
-data/
-memory/
+# Ariel's memory and personal data live on the host (~/ariel-data), never in git.
+# Anchored with a leading slash: an unanchored "memory/" also matched the code in src/ariel/memory/.
+/data/
+/memory/
 *.db
 *.sqlite*
 
 # models and caches
-models/
+/models/
 *.gguf
 *.safetensors
 __pycache__/

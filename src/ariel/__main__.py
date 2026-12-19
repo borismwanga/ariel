@@ -9,6 +9,7 @@ from ariel.config import Settings, read_secret, write_secret
 from ariel.conversation.turn import Ariel, Event
 from ariel.memory.embed import Embedder
 from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, Memory, describe
+from ariel.memory.reflection import Reflector
 from ariel.memory.store import Store
 from ariel.router.claude import Claude, Reply
 from ariel.router.effort import EffortClassifier
@@ -25,7 +26,8 @@ def open_memory(settings: Settings) -> tuple[Store, Memory, Embedder]:
 
 def build(settings: Settings) -> tuple[Ariel, Store]:
     store, memory, embedder = open_memory(settings)
-    ariel = Ariel(settings, store, Claude(read_secret(API_KEY)), memory, EffortClassifier(embedder))
+    claude = Claude(read_secret(API_KEY))
+    ariel = Ariel(settings, store, claude, memory, EffortClassifier(embedder), Reflector(claude, memory))
     return ariel, store
 
 
@@ -78,7 +80,8 @@ def memory_command(settings: Settings, args: argparse.Namespace) -> None:
                          replaces=args.replaces)
         print(describe(memory.get(mid)))
     elif args.action == "list":
-        for m in memory.all(include_past=args.past):
+        statuses = ("proposed",) if args.proposed else None
+        for m in memory.all(include_past=args.past, statuses=statuses):
             flags = f"{m['kind']}/{m['stability']}/{m['sensitivity']}" + (f" {m['tags']}" if m["tags"] else "")
             print(f"{describe(m)}  ·  {flags}  ·  {m['source']}")
     elif args.action == "search":
@@ -86,6 +89,9 @@ def memory_command(settings: Settings, args: argparse.Namespace) -> None:
             print(describe(m))
     elif args.action == "delete":
         print("deleted" if memory.delete(args.id) else f"no memory m{args.id}")
+    elif args.action in ("approve", "reject"):
+        ok = getattr(memory, args.action)(args.id)
+        print(f"m{args.id} {args.action}d" if ok else f"m{args.id} isn't awaiting approval")
     elif args.action == "reindex":
         print(f"embedded {memory.reindex()} memories")
 
@@ -126,9 +132,12 @@ def main() -> None:
         p = mem_sub.add_parser(name)
         if name == "search":
             p.add_argument("text")
+        else:
+            p.add_argument("--proposed", action="store_true", help="only memories awaiting approval")
         p.add_argument("--past", action="store_true", help="include memories that are no longer true")
-    delete = mem_sub.add_parser("delete", help="delete a memory for good")
-    delete.add_argument("id", type=int)
+    for name, text in (("delete", "delete a memory for good"), ("approve", "approve a proposed memory"),
+                       ("reject", "reject a proposed memory")):
+        mem_sub.add_parser(name, help=text).add_argument("id", type=int)
     mem_sub.add_parser("reindex", help="embed memories added while Ollama was down")
 
     sub.add_parser("set-key", help="store the Anthropic API key")

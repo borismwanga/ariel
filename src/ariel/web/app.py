@@ -6,11 +6,12 @@ from pathlib import Path
 
 import anthropic
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from ariel.conversation.turn import Ariel, Event
+from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, STATUSES
 from ariel.memory.store import Store
 from ariel.router.claude import Reply
 from ariel.web.auth import verify_password
@@ -28,9 +29,35 @@ class Message(BaseModel):
     deep: bool = False
 
 
+class MemoryIn(BaseModel):
+    content: str
+    kind: str = "semantic"
+    stability: str = "stable"
+    sensitivity: str = "normal"
+    tags: list[str] = []
+
+
+class MemoryEdit(BaseModel):
+    content: str | None = None
+    kind: str | None = None
+    stability: str | None = None
+    sensitivity: str | None = None
+    tags: list[str] | None = None
+
+
+def check_choices(m: MemoryIn | MemoryEdit) -> None:
+    for value, allowed in ((m.kind, KINDS), (m.stability, STABILITIES), (m.sensitivity, SENSITIVITIES)):
+        if value is not None and value not in allowed:
+            raise HTTPException(422, f"{value!r} must be one of {allowed}")
+
+
 def create_app(ariel: Ariel, store: Store, password_hash: str | None) -> FastAPI:
     app = FastAPI(title="Ariel", docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @app.exception_handler(ValueError)
+    async def invalid(request: Request, e: ValueError) -> JSONResponse:
+        return JSONResponse({"detail": str(e)}, status_code=422)
 
     def signed_in(request: Request) -> None:
         if not store.valid_session(request.cookies.get(COOKIE)):
@@ -83,6 +110,72 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None) -> FastAPI
 
         return StreamingResponse(events(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    # memory inspector (M3)
+
+    memory = ariel.memory
+
+    @app.get("/memory")
+    def memory_page() -> FileResponse:
+        return FileResponse(STATIC / "memory.html")
+
+    @app.get("/api/memories", dependencies=[Depends(signed_in)])
+    def memories(status: str = "active", q: str = "") -> list[dict]:
+        statuses = tuple(s for s in status.split(",") if s in STATUSES) or ("active",)
+        if q.strip():
+            return memory.search(q, k=50, statuses=statuses, travels=SENSITIVITIES, max_distance=0.68)
+        return list(reversed(memory.all(statuses=statuses)))
+
+    @app.get("/api/memories/summary", dependencies=[Depends(signed_in)])
+    def summary() -> dict:
+        return {"proposed": len(memory.all(statuses=("proposed",)))}
+
+    @app.get("/api/memories/feed", dependencies=[Depends(signed_in)])
+    def feed() -> list[dict]:
+        return memory.feed(60)
+
+    @app.get("/api/memories/{mid}/source", dependencies=[Depends(signed_in)])
+    def source(mid: int) -> dict:
+        """Where a memory came from: its evidence and the conversation exchange closest in time."""
+        m = memory.get(mid)
+        if not m:
+            raise HTTPException(404)
+        cid = m["source"].rsplit(":", 1)[-1]
+        exchange = []
+        if m["source"] != "manual" and cid.isdigit():
+            lines = store.transcript(int(cid))
+            users = [i for i, line in enumerate(lines) if line["role"] == "user"]
+            if users:
+                i = min(users, key=lambda j: abs(lines[j]["at"] - m["created_at"]))
+                exchange = lines[i:i + 2]
+        return {"memory": m, "exchange": exchange}
+
+    @app.post("/api/memories", dependencies=[Depends(signed_in)])
+    def add_memory(body: MemoryIn) -> dict:
+        check_choices(body)
+        return memory.get(memory.add(body.content, body.kind, body.stability, body.sensitivity, body.tags))
+
+    @app.patch("/api/memories/{mid}", dependencies=[Depends(signed_in)])
+    def edit_memory(mid: int, body: MemoryEdit) -> dict:
+        check_choices(body)
+        if not memory.edit(mid, **body.model_dump()):
+            raise HTTPException(404)
+        return memory.get(mid)
+
+    @app.post("/api/memories/{mid}/{action}", dependencies=[Depends(signed_in)])
+    def act(mid: int, action: str) -> dict:
+        handlers = {"approve": memory.approve, "reject": memory.reject, "confirm": memory.confirm}
+        if action not in handlers:
+            raise HTTPException(404)
+        if not handlers[action](mid):
+            raise HTTPException(409, f"m{mid} can't be {action}d in its current state")
+        return memory.get(mid)
+
+    @app.delete("/api/memories/{mid}", dependencies=[Depends(signed_in)])
+    def delete_memory(mid: int) -> dict:
+        if not memory.delete(mid):
+            raise HTTPException(404)
+        return {"deleted": mid}
 
     return app
 

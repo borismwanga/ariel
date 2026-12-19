@@ -17,9 +17,9 @@ across days, has opinions of her own, and knows when to stay quiet.
                      router     & nudges   & silence
 ```
 
-> **Status:** M2 is live at `https://ariel.sol.lan`. Ariel talks, remembers what she's told, recalls it
-> in later conversations, and keeps changes as history. Next: M3, learning by herself plus the memory
-> inspector.
+> **Status:** M3 is live at `https://ariel.sol.lan`. Ariel talks, remembers, learns by herself from
+> conversations, and asks before keeping anything sensitive. Everything she knows is visible and
+> editable at `/memory`. Next: M4, continuity (conversation summaries, a nightly review, backups).
 > Component moons are *proposed*: each one becomes a real moon only when it becomes a separate service
 > ([naming](docs/naming.md)).
 

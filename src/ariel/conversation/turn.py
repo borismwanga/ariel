@@ -1,5 +1,6 @@
 """Runs one turn: classify effort → recall → Boris's message and a system note → Ariel's reply, with tool
-rounds (recall / remember) as needed. The turn is stored only when complete.
+rounds (recall / remember) as needed. The turn is stored only when complete; then reflection runs in the
+background (M3) and never delays the reply.
 
 Storing the whole turn at once keeps the history valid: a system note must be followed by an assistant
 reply, so a failed or refused turn leaves no trace and can simply be retried. (A memory Ariel stored
@@ -7,7 +8,8 @@ during a failed turn stays: it was shown to Boris as it happened.)
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Coroutine
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -16,9 +18,12 @@ from ariel.config import Settings
 from ariel.conversation.context import ids_in, system_blocks, turn_note
 from ariel.conversation.tools import TOOLS, run_tool
 from ariel.memory.memories import AUTO_DISTANCE, Memory
-from ariel.memory.store import Store
+from ariel.memory.reflection import Reflector
+from ariel.memory.store import Store, text_of
 from ariel.router.claude import Claude, Reply
 from ariel.router.effort import LEVELS, EffortClassifier
+
+log = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 4
 BOOKKEEPING = ("model", "usage")  # stored with a message, never sent back to the API
@@ -32,10 +37,22 @@ class Event:
 
 class Ariel:
     def __init__(self, settings: Settings, store: Store, claude: Claude, memory: Memory,
-                 effort: EffortClassifier):
+                 effort: EffortClassifier, reflector: Reflector | None = None):
         self.settings, self.store, self.claude = settings, store, claude
-        self.memory, self.effort = memory, effort
+        self.memory, self.effort, self.reflector = memory, effort, reflector
         self.tz = ZoneInfo(settings.timezone)
+        self.background: set[asyncio.Task] = set()
+
+    def spawn(self, coroutine: Coroutine) -> None:
+        """Run work after the reply without blocking it; failures are logged, never shown mid-chat."""
+        task = asyncio.create_task(coroutine)
+        self.background.add(task)
+
+        def done(t: asyncio.Task) -> None:
+            self.background.discard(t)
+            if not t.cancelled() and t.exception():
+                log.warning("background task failed: %r", t.exception())
+        task.add_done_callback(done)
 
     async def turn(self, conversation_id: int, text: str, channel: str,
                    deep: bool = False) -> AsyncIterator[str | Event | Reply]:
@@ -84,7 +101,7 @@ class Ariel:
                 break
             results = []
             for block in tool_uses:
-                outcome = run_tool(self.memory, block["name"], block.get("input"), conversation_id)
+                outcome = run_tool(self.memory, block["name"], block.get("input"), conversation_id, evidence=text)
                 results.append({"type": "tool_result", "tool_use_id": block["id"], "content": outcome.result,
                                 **({"is_error": True} if outcome.is_error else {})})
                 if outcome.event:
@@ -92,6 +109,9 @@ class Ariel:
             new.append({"role": "user", "content": results})
 
         self.store.append_turn(conversation_id, new)
+        if self.reflector and reason != "short":
+            said = "\n\n".join(t for m in new if m["role"] == "assistant" and (t := text_of(m["content"])))
+            self.spawn(self.reflector.reflect(conversation_id, text, said, datetime.now(self.tz)))
         yield reply
 
 

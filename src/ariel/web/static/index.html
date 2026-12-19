@@ -64,7 +64,8 @@
 </head>
 <body>
 <header>
-  <h1>// ARIEL.0xL13 — <span id="state">M2</span></h1>
+  <h1>// ARIEL.0xL13 — <span id="state">M3</span></h1>
+  <a class="toggle" id="memory" href="/memory" style="text-decoration:none">MEMORY</a>
   <label class="toggle" title="Send the next message to the deeper model"><input type="checkbox" id="deep">THINK.DEEP</label>
   <button id="new" type="button" title="Start a new conversation">NEW</button>
 </header>
@@ -113,6 +114,15 @@ function add(role, text, meta = "") {
 
 function scroll() { document.querySelector("main").scrollTop = 1e9; }
 
+// "MEMORY · 2" when memories await approval. Reflection runs after each reply, so check again shortly after.
+async function waiting() {
+  const r = await fetch("/api/memories/summary");
+  if (!r.ok) return;
+  const { proposed } = await r.json();
+  $("memory").textContent = proposed ? "MEMORY · " + proposed : "MEMORY";
+  $("memory").style.color = proposed ? "var(--o-warn)" : "";
+}
+
 // Memory activity, shown under Ariel's name: "REMEMBERED — m12 Boris …" / "RECALLED — 3 FOR "…"".
 function note(reply, data) {
   const line = document.createElement("div");
@@ -129,6 +139,7 @@ async function load() {
   $("login").hidden = true; $("chat").hidden = false;
   $("caption").textContent = "ENTER — SEND · SHIFT+ENTER — NEW LINE";
   const { messages } = await r.json();
+  waiting();
   log.replaceChildren();
   for (const m of messages) {
     add(m.role === "user" ? "boris" : "ariel", m.text,
@@ -176,6 +187,7 @@ async function send(text) {
     add("error", e.message + " — nothing was saved, try again.");
   } finally {
     reply.body.classList.remove("caret");
+    setTimeout(waiting, 8000);
     if (!ok) $("text").value ||= text;
     $("deep").checked = false;
     busy = false;

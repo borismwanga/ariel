@@ -56,7 +56,8 @@ These steps need a real terminal (`ssh -t boris@192.168.1.48 "…"`) because the
 | Task | Command |
 |---|---|
 | Talk in the terminal | `cd ~/ariel && uv run ariel chat` (`--new` for a fresh conversation, `/deep …` for one Opus reply) |
-| See her memory | `uv run ariel memory list` (`--past` includes what's no longer true) |
+| See her memory | `https://ariel.sol.lan/memory`, or `uv run ariel memory list` (`--past` includes what's no longer true) |
+| Approval queue | `uv run ariel memory list --proposed` · `memory approve 12` · `memory reject 12` |
 | Search / add / delete a memory | `uv run ariel memory search "…"` · `memory add "Boris …" --stability core` · `memory delete 12` |
 | Calibrate effort and search | `uv run python bench/effort.py` (free) |
 | Taste test (costs about $0.50) | `cd ~/ariel && uv run python bench/taste.py` |

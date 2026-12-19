@@ -14,7 +14,7 @@ dependencies = [
 ariel = "ariel.__main__:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "httpx>=0.27"]
 
 [build-system]
 requires = ["hatchling"]

@@ -2,6 +2,41 @@
 
 Newest first.
 
+## 2026-12-19 (M3 · Learning)
+- **Reflection** ([memory/reflection.py](src/ariel/memory/reflection.py)).
+  - After each exchange (skipped for trivial messages), Haiku 5.5 reads the exchange together with
+    related memories, including proposed and rejected ones.
+  - It returns create / supersede / confirm operations as structured JSON, each with Boris's exact
+    words as evidence.
+  - It runs in the background and never delays the reply.
+- **Policy, in code, not the model:**
+  - Explicit and confident → active.
+  - A safe, confident inference (normal sensitivity, confidence ≥ 0.85) → active.
+  - Private, personal inferences, or uncertain → **proposed** (approval queue).
+  - Confidence < 0.5 → ignored.
+  - Rejected memories are never proposed again.
+- **Memory lifecycle:** approve (a proposed replacement supersedes on approval), reject, confirm, edit
+  (corrections in place, re-embedded, fields logged). Each memory keeps its evidence.
+- **Memory inspector** at `https://ariel.sol.lan/memory`:
+  - The approval queue.
+  - All memories, with search in any language and active / past / rejected filters.
+  - Edit, delete (two-step), source (Boris's words plus the exchange it came from), add by hand.
+  - A Learned feed of recent activity.
+  - The chat header shows **MEMORY · n** when something awaits approval.
+- **CLI:** `ariel memory list --proposed`, `memory approve ID`, `memory reject ID`.
+- **Character:** no guessing Boris's gender ("tonton Boris" in the live test). French and Dutch are
+  phrased around it.
+- **Live tests** (throwaway database):
+  - Reflection stored "sister in Ghent, baby Lina" by itself, skipped back pain and small talk.
+  - "Note pour plus tard : allergique aux noix" → stored `private` by Ariel's own tool. Reflection
+    didn't duplicate it.
+- 29 tests. **Live on Uranus.** The existing memories migrated cleanly (new columns `replaces`,
+  `evidence`).
+- **Fixed `.gitignore`:** the unanchored `memory/` (meant for personal data) also matched the code in
+  `src/ariel/memory/`. The M1 and M2 commits are missing that whole package: the store, memories,
+  embeddings and reflection. The patterns are now anchored (`/memory/`, `/data/`, `/models/`), and this
+  commit adds the package. Uranus always ran the complete code (synced by `tar`, not git).
+
 ## 2026-12-19 (M2 · Recall)
 - **Memory (Miranda).**
   - `memories` table: kind, stability, sensitivity, tags, source, validity dates, supersession.
