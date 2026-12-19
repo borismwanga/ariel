@@ -1,40 +1,12 @@
-"""M1 tests: storage, prompt assembly, turn handling and passwords. No network."""
+"""M1 tests: storage, prompt assembly, turn handling, secrets and passwords. No network."""
 
 import asyncio
-from dataclasses import replace
 
 import pytest
+from conftest import THINKING, FakeClaude, make_ariel
 
-from ariel.config import Settings
 from ariel.conversation.context import load_prompt, system_blocks, turn_note
-from ariel.conversation.turn import Ariel
-from ariel.memory.store import Store
-from ariel.router.claude import Reply
 from ariel.web.auth import hash_password, verify_password
-
-THINKING = {"type": "thinking", "thinking": "", "signature": "sig-abc"}
-
-
-class FakeClaude:
-    """Yields scripted deltas and a final Reply; records what it was sent."""
-
-    def __init__(self, stop_reason="end_turn", fail=False):
-        self.stop_reason, self.fail, self.calls = stop_reason, fail, []
-
-    async def stream(self, model, effort, system, messages):
-        self.calls.append({"model": model, "effort": effort, "system": system, "messages": messages})
-        yield "Hel"
-        if self.fail:
-            raise RuntimeError("connection lost")
-        yield "lo."
-        content = [THINKING, {"type": "text", "text": "Hello."}]
-        yield Reply(content=content, text="Hello.", model=model, stop_reason=self.stop_reason,
-                    usage={"input_tokens": 10, "output_tokens": 3})
-
-
-@pytest.fixture
-def settings(tmp_path):
-    return replace(Settings.from_env(), data_dir=tmp_path)
 
 
 def run_turn(ariel, cid, text, deep=False):
@@ -53,7 +25,7 @@ def test_system_prompt_is_stable_and_cached(settings):
     first, second = system_blocks(settings.persona_dir), system_blocks(settings.persona_dir)
     assert first == second
     assert first[-1]["cache_control"] == {"type": "ephemeral"}
-    assert "cache_control" not in first[0]
+    assert all("cache_control" not in b for b in first[:-1])
 
 
 def test_turn_note_has_weekday_and_zone():
@@ -63,48 +35,46 @@ def test_turn_note_has_weekday_and_zone():
     assert note == "Boris's local time: Saturday 19 December 2026, 21:40 (CET). Channel: web."
 
 
-def test_turn_is_stored_whole_and_replayed_unchanged(settings):
-    store, claude = Store(settings.db_path), FakeClaude()
-    ariel = Ariel(settings, store, claude)
+def test_turn_is_stored_whole_and_replayed_unchanged(settings, store, memory):
+    claude = FakeClaude(script=[[THINKING, {"type": "text", "text": "Hello."}]] * 2)
+    ariel = make_ariel(settings, store, memory, claude)
     cid = store.current_conversation()
     items = run_turn(ariel, cid, "hi")
     assert [i for i in items if isinstance(i, str)] == ["Hel", "lo."]
 
     run_turn(ariel, cid, "again", deep=True)
     sent = claude.calls[1]["messages"]
-    assert [m["role"] for m in sent] == ["user", "system", "assistant", "user", "system"]
-    assert sent[2]["content"][0] == THINKING  # thinking block replayed byte-for-byte
+    assert [m["role"] for m in sent if m["role"] != "system" or m["content"]][:3] == ["user", "system", "assistant"]
+    assistant = next(m for m in sent if m["role"] == "assistant")
+    assert assistant["content"][0] == THINKING  # thinking block replayed byte-for-byte
+    assert "model" not in assistant and "usage" not in assistant  # bookkeeping never sent
     assert claude.calls[1]["model"] == settings.deep_model
     assert claude.calls[0]["model"] == settings.chat_model
     assert store.transcript(cid)[1]["text"] == "Hello."
 
 
-def test_refused_turn_is_not_stored(settings):
-    store = Store(settings.db_path)
-    ariel = Ariel(settings, store, FakeClaude(stop_reason="refusal"))
+def test_refused_turn_is_not_stored(settings, store, memory):
+    ariel = make_ariel(settings, store, memory, FakeClaude(stop_reason="refusal"))
     cid = store.current_conversation()
     run_turn(ariel, cid, "hi")
     assert store.api_messages(cid) == []
 
 
-def test_failed_turn_is_not_stored(settings):
-    store = Store(settings.db_path)
-    ariel = Ariel(settings, store, FakeClaude(fail=True))
+def test_failed_turn_is_not_stored(settings, store, memory):
+    ariel = make_ariel(settings, store, memory, FakeClaude(fail=True))
     cid = store.current_conversation()
     with pytest.raises(RuntimeError):
         run_turn(ariel, cid, "hi")
     assert store.api_messages(cid) == []
 
 
-def test_new_conversation_becomes_current(settings):
-    store = Store(settings.db_path)
+def test_new_conversation_becomes_current(store):
     first = store.current_conversation()
     second = store.new_conversation()
     assert second != first and store.current_conversation() == second
 
 
-def test_sessions(settings):
-    store = Store(settings.db_path)
+def test_sessions(store):
     token = store.new_session()
     assert store.valid_session(token)
     assert not store.valid_session("nope") and not store.valid_session(None)

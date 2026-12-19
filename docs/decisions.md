@@ -181,6 +181,28 @@ turn to Opus 5.5 at `medium`.
   - A local conversation lane waits for the hardware upgrade and has to pass the same taste test.
 - **Reviewed again** after the M2 trial, once real costs and real conversations exist.
 
+## D9 · Ariel chooses her own effort
+**Decided 2026-12-19.** A local classifier in Oberon (`src/ariel/router/effort.py`) reads each message
+before Ariel answers and sets her effort.
+
+| Level | For | How it's chosen |
+|---|---|---|
+| `low` | chat | messages of 3 words or fewer, or nearest examples |
+| `medium` | tasks and advice | nearest examples, or any message over 600 characters |
+| `high` | big decisions and analysis | nearest examples, or "think carefully" / "réfléchis bien" / "denk goed na" |
+
+- **Nearest examples** compares the message with about 50 example messages in French, Dutch and English,
+  using `embeddinggemma` (local, about 30 ms, free).
+- **Measured:** 28/28 right on unseen messages (`bench/effort.py`).
+- **One model with varying effort, not several models:** one consistent Ariel and one warm cache.
+  Effort changes ride in the history as per-message effort messages (beta), so the cache survives them.
+- **THINK.DEEP** still sends one turn to Opus.
+- **After the hardware upgrade,** the same classifier gets a `local` lane for light chat, if a local model
+  passes the taste test.
+
+**Kept on Uranus:** `embeddinggemma` only. `gemma3:4b` and `qwen3.5:4b` were deleted after failing the
+local taste test.
+
 ## D7 · Other people at home
 **Open.** Deferred. This has to be settled before any ambient listening (V3): multi-user handling,
 consent, and never storing other people's speech.

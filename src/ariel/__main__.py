@@ -1,4 +1,4 @@
-"""Command line: `ariel serve`, `ariel chat`, `ariel set-key`, `ariel set-password`."""
+"""Command line: serve, chat, memory (add / list / search / delete / reindex), set-key, set-password."""
 
 import argparse
 import asyncio
@@ -6,17 +6,27 @@ import getpass
 import sys
 
 from ariel.config import Settings, read_secret, write_secret
-from ariel.conversation.turn import Ariel
+from ariel.conversation.turn import Ariel, Event
+from ariel.memory.embed import Embedder
+from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, Memory, describe
 from ariel.memory.store import Store
 from ariel.router.claude import Claude, Reply
+from ariel.router.effort import EffortClassifier
 
 API_KEY = "anthropic-api-key"
 LOGIN_HASH = "login-hash"
 
 
-def build(settings: Settings) -> tuple[Ariel, Store]:
+def open_memory(settings: Settings) -> tuple[Store, Memory, Embedder]:
     store = Store(settings.db_path)
-    return Ariel(settings, store, Claude(read_secret(API_KEY))), store
+    embedder = Embedder()
+    return store, Memory(store.db, embedder, vector=store.vector), embedder
+
+
+def build(settings: Settings) -> tuple[Ariel, Store]:
+    store, memory, embedder = open_memory(settings)
+    ariel = Ariel(settings, store, Claude(read_secret(API_KEY)), memory, EffortClassifier(embedder))
+    return ariel, store
 
 
 def serve(settings: Settings) -> None:
@@ -51,9 +61,33 @@ async def chat(settings: Settings, new: bool) -> None:
             if isinstance(item, Reply):
                 if item.stop_reason == "refusal":
                     print("(declined — nothing saved)")
-                print(f"\n   · {item.model}\n")
+                print(f"\n   · {item.model} · {item.effort}\n")
+            elif isinstance(item, Event):
+                if item.kind == "turn" and item.data["recalled"]:
+                    print(f"   · recalled {', '.join(f'm{i}' for i in item.data['recalled'])}")
+                elif item.kind == "memory":
+                    print(f"   · {item.data['action']} {item.data.get('id') or item.data.get('query')}")
             else:
                 print(item, end="", flush=True)
+
+
+def memory_command(settings: Settings, args: argparse.Namespace) -> None:
+    _, memory, _ = open_memory(settings)
+    if args.action == "add":
+        mid = memory.add(args.text, args.kind, args.stability, args.sensitivity, args.tag or [],
+                         replaces=args.replaces)
+        print(describe(memory.get(mid)))
+    elif args.action == "list":
+        for m in memory.all(include_past=args.past):
+            flags = f"{m['kind']}/{m['stability']}/{m['sensitivity']}" + (f" {m['tags']}" if m["tags"] else "")
+            print(f"{describe(m)}  ·  {flags}  ·  {m['source']}")
+    elif args.action == "search":
+        for m in memory.search(args.text, k=10, include_past=args.past):
+            print(describe(m))
+    elif args.action == "delete":
+        print("deleted" if memory.delete(args.id) else f"no memory m{args.id}")
+    elif args.action == "reindex":
+        print(f"embedded {memory.reindex()} memories")
 
 
 def set_key() -> None:
@@ -78,6 +112,25 @@ def main() -> None:
     sub.add_parser("serve", help="run the web app")
     chat_cmd = sub.add_parser("chat", help="talk in the terminal")
     chat_cmd.add_argument("--new", action="store_true", help="start a new conversation")
+
+    mem = sub.add_parser("memory", help="inspect and edit Ariel's memory")
+    mem_sub = mem.add_subparsers(dest="action", required=True)
+    add = mem_sub.add_parser("add", help="add a memory by hand")
+    add.add_argument("text")
+    add.add_argument("--kind", choices=KINDS, default="semantic")
+    add.add_argument("--stability", choices=STABILITIES, default="stable")
+    add.add_argument("--sensitivity", choices=SENSITIVITIES, default="normal")
+    add.add_argument("--tag", action="append", help="repeatable, e.g. --tag work")
+    add.add_argument("--replaces", type=int, help="id of the memory this one replaces")
+    for name in ("list", "search"):
+        p = mem_sub.add_parser(name)
+        if name == "search":
+            p.add_argument("text")
+        p.add_argument("--past", action="store_true", help="include memories that are no longer true")
+    delete = mem_sub.add_parser("delete", help="delete a memory for good")
+    delete.add_argument("id", type=int)
+    mem_sub.add_parser("reindex", help="embed memories added while Ollama was down")
+
     sub.add_parser("set-key", help="store the Anthropic API key")
     sub.add_parser("set-password", help="set the web login password")
     args = parser.parse_args()
@@ -87,6 +140,8 @@ def main() -> None:
         serve(settings)
     elif args.command == "chat":
         asyncio.run(chat(settings, args.new))
+    elif args.command == "memory":
+        memory_command(settings, args)
     elif args.command == "set-key":
         set_key()
     else:

@@ -64,7 +64,7 @@
 </head>
 <body>
 <header>
-  <h1>// ARIEL.0xL13 — <span id="state">M1</span></h1>
+  <h1>// ARIEL.0xL13 — <span id="state">M2</span></h1>
   <label class="toggle" title="Send the next message to the deeper model"><input type="checkbox" id="deep">THINK.DEEP</label>
   <button id="new" type="button" title="Start a new conversation">NEW</button>
 </header>
@@ -113,6 +113,16 @@ function add(role, text, meta = "") {
 
 function scroll() { document.querySelector("main").scrollTop = 1e9; }
 
+// Memory activity, shown under Ariel's name: "REMEMBERED — m12 Boris …" / "RECALLED — 3 FOR "…"".
+function note(reply, data) {
+  const line = document.createElement("div");
+  line.className = "who";
+  line.textContent = data.action === "remembered"
+    ? "REMEMBERED — m" + data.id + (data.replaces ? " (REPLACES m" + data.replaces + ")" : "") + " · " + data.content
+    : "RECALLED — " + data.count + " FOR \"" + data.query + "\"";
+  reply.body.before(line);
+}
+
 async function load() {
   const r = await fetch("/api/conversation");
   if (r.status === 401) { $("login").hidden = false; $("caption").textContent = "SIGN.IN — PASSWORD"; $("password").focus(); return; }
@@ -152,9 +162,11 @@ async function send(text) {
         const event = /^event: (.*)$/m.exec(chunk)?.[1];
         const data = JSON.parse(/^data: (.*)$/m.exec(chunk)?.[1] || "{}");
         if (event === "delta") { reply.body.textContent += data.text; scroll(); }
+        if (event === "memory") note(reply, data);
         if (event === "done") {
           ok = data.stop_reason !== "refusal";
-          reply.meta.textContent = "  " + clock(Date.now() / 1000) + " · " + (MODEL_NAMES[data.model] || data.model);
+          reply.meta.textContent = "  " + clock(Date.now() / 1000) + " · " + (MODEL_NAMES[data.model] || data.model)
+            + (data.effort ? " · " + data.effort.toUpperCase() : "");
           if (!ok) reply.body.textContent ||= "(Ariel couldn't answer that one. Nothing was saved; try rephrasing.)";
         }
         if (event === "error") add("error", data.message + " — nothing was saved, try again.");

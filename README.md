@@ -17,8 +17,9 @@ across days, has opinions of her own, and knows when to stay quiet.
                      router     & nudges   & silence
 ```
 
-> **Status:** M1 (personality, no memory yet) is built and tested. It's waiting for its API key and
-> deployment on Uranus ([deploy/uranus](deploy/uranus/README.md)).
+> **Status:** M2 is live at `https://ariel.sol.lan`. Ariel talks, remembers what she's told, recalls it
+> in later conversations, and keeps changes as history. Next: M3, learning by herself plus the memory
+> inspector.
 > Component moons are *proposed*: each one becomes a real moon only when it becomes a separate service
 > ([naming](docs/naming.md)).
 
@@ -39,11 +40,11 @@ across days, has opinions of her own, and knows when to stay quiet.
 
 ```
 src/ariel/
-  conversation/   the turn loop and what Ariel sees on each turn
-  memory/         Miranda: conversation store (memory proper arrives in M2)
-  router/         Oberon: Claude calls
+  conversation/   the turn loop, what Ariel sees on each turn, her tools (recall, remember)
+  memory/         Miranda: conversations, memories, hybrid search, local embeddings
+  router/         Oberon: Claude calls, effort classifier
   web/            chat UI (OrreryOS styled), login, streaming API
-bench/            embeddings.py (model choice), taste.py (M1 taste test)
+bench/            embeddings.py, effort.py, taste.py, taste_local.py: every model choice, measured
 tests/            uv run pytest -q
 ```
 

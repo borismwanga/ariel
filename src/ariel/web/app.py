@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from ariel.conversation.turn import Ariel
+from ariel.conversation.turn import Ariel, Event
 from ariel.memory.store import Store
 from ariel.router.claude import Reply
 from ariel.web.auth import verify_password
@@ -72,7 +72,10 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None) -> FastAPI
             try:
                 async for item in ariel.turn(cid, body.text, channel="web", deep=body.deep):
                     if isinstance(item, Reply):
-                        yield sse("done", {"model": item.model, "stop_reason": item.stop_reason})
+                        yield sse("done", {"model": item.model, "stop_reason": item.stop_reason,
+                                           "effort": item.effort})
+                    elif isinstance(item, Event):
+                        yield sse(item.kind, item.data)
                     else:
                         yield sse("delta", {"text": item})
             except anthropic.APIError as e:

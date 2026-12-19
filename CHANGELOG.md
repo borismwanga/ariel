@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2026-12-19 (M2 · Recall)
+- **Memory (Miranda).**
+  - `memories` table: kind, stability, sensitivity, tags, source, validity dates, supersession.
+  - FTS5 keyword index and `sqlite-vec` vector index (local `embeddinggemma`), merged by reciprocal rank
+    fusion.
+  - Audit log. A delete is real, and the log keeps only that a deletion happened.
+- **Read path.**
+  - The profile (core facts plus behaviour rules) goes in the system prompt, frozen per conversation.
+  - Relevant memories are recalled automatically into each turn's note, at most once per conversation.
+  - **`recall` tool** for deliberate searches, including memories that are no longer true.
+- **Teach by talking: `remember` tool.** Ariel stores what she's told, and a change replaces the old
+  memory (old one kept as history). Sealed memories never travel; private ones only when relevant.
+- **Automatic effort (D9).** A local classifier picks low / medium / high per message: 28/28 on unseen
+  messages. Effort changes are per-message system messages, so the cache stays warm.
+- **History safety.** Each conversation keeps the system prompt it started with, and requests use
+  `block_binding: drop_block`, so editing the character file never breaks a running conversation.
+- **Character:** new "Directness" section (frank about anything, no lecturing, a plain "I won't, here's
+  why"). Capabilities rewritten for M2. Memories name Boris and use no pronouns.
+- **Calibrated on real embeddings:** automatic recall cutoff 0.60, `recall` tool 0.68 (cosine distance).
+- **Web:** shows REMEMBERED / RECALLED lines and the effort level on each reply. **CLI:**
+  `ariel memory add | list | search | delete | reindex`.
+- **End-to-end test against the API** (throwaway database): remembered a project told in French, knew
+  it in a new conversation, replaced it on "moved to Vega", and answered "what before Vega?" in Dutch
+  from history.
+- Ollama: deleted `gemma3:4b` and `qwen3.5:4b`; only `embeddinggemma` stays.
+- 21 tests. **Live on Uranus** with an empty memory.
+
 ## 2026-12-19 (M1 · model decided)
 - **Local taste test** ([bench/taste_local.py](bench/taste_local.py)) on Uranus:
   - `gemma3:4b`: invented a shared past and copied example lines.
