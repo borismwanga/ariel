@@ -1,0 +1,29 @@
+# secrets: never commit
+.env
+*.env
+!*.env.example
+*token*.json
+*credentials*.json
+*.key
+*.pem
+
+# Ariel's memory and personal data live on the host, never in git
+data/
+memory/
+*.db
+*.sqlite*
+
+# models and caches
+models/
+*.gguf
+*.safetensors
+__pycache__/
+node_modules/
+.venv/
+
+# backups and editor junk
+*.bak*
+*.swp
+.DS_Store
+Thumbs.db
+*.log

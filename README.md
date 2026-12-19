@@ -1,0 +1,41 @@
+# ariel
+
+A personal AI companion that runs on my own hardware. She knows my life and projects, keeps continuity
+across days, has opinions of her own, and knows when to stay quiet.
+
+> **Ariel** is the assistant: the airy spirit of Shakespeare's *The Tempest*. She is playful, mischievous,
+> loyal and clever. **Uranus** is the planet she orbits: the AI host in the Sol system. Every moon of
+> Uranus is named after a Shakespeare (or Pope) character, so the whole system is British by birth.
+
+```
+                     ♅ URANUS  ·  AI host
+                       V0: MacBook Air M1 8 GB  →  later: VM on Sol
+                       │
+     ┌────────┬────────┼─────────┬──────────┬──────────┐
+   Ariel   Miranda   Oberon     Puck      Umbriel    Cordelia
+  herself   memory   reasoning  initiative attention  voice (V2)
+                     router     & nudges   & silence
+```
+
+> **Status:** specification phase. Nothing is installed or built yet.
+> Component moons are *proposed*: each one becomes a real moon only when it becomes a separate service
+> ([naming](docs/naming.md)).
+
+## Documents
+
+| File | What it holds |
+|---|---|
+| [docs/vision.md](docs/vision.md) | The original vision, in my own words. It is the source for everything else. |
+| [docs/spec.md](docs/spec.md) | Product specification: characteristics, experiences, requirements, phases |
+| [docs/decisions.md](docs/decisions.md) | Decision log: what was decided, why, and what is still open |
+| [docs/naming.md](docs/naming.md) | How Ariel and Uranus fit the Sol naming convention |
+| [CHANGELOG.md](CHANGELOG.md) | Project log, newest first |
+
+## Principles
+
+1. **Memory and personality first.** Voice, rooms and devices are ways to reach her. They are not her.
+2. **Data stays home, thoughts can travel.** Memories, documents and credentials stay on my hardware.
+   Reasoning can use a cloud model under rules I control ([D3](docs/decisions.md#d3--local-first-hybrid-reasoning)).
+3. **Silence is a feature.** When she's unsure whether she's being addressed, she says nothing.
+4. **Suggest, explain, ask.** She asks before anything sensitive or hard to undo. I make the final decisions.
+5. **The identity outlives the software.** Models and libraries will change, and Ariel stays Ariel.
