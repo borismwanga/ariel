@@ -30,8 +30,10 @@ Proposed design:
 1. **Everything stored is local.** Memory, documents, the indexes over them, integration tokens and
    conversation history all stay on Uranus. Nothing is synced to any cloud.
 2. **The cloud model is stateless.** For each turn, a local gatekeeper (Oberon) builds the *minimum*
-   context that turn needs and sends it. The provider never receives the full memory, and the API is used
-   without data retention.
+   context that turn needs and sends it. The provider never receives the full memory. API data is not
+   used for training. Anthropic keeps it for a limited period under its standard terms; zero retention is
+   an organisation-level agreement, not available to a personal account (see
+   [architecture §5](architecture.md#5-reasoning-oberon-and-cost)).
 3. **Sensitivity tags decide what can travel.** Each memory has a sensitivity level, and I decide which
    levels may leave the house (for example, *health* never does). When a topic can't travel, Ariel thinks
    locally and says so.
@@ -50,8 +52,7 @@ budget.
 ## D4 · V0 host: MacBook Air M1 8 GB = Uranus
 **Decided 2026-12-19.**
 - The MacBook is dedicated to Ariel and takes the name **Uranus** (hostname `uranus`, DNS `uranus.sol.lan`).
-- **IP: `192.168.1.48`.** SSH works with a key (`boris@`). To do: a router reservation and an AdGuard
-  rewrite for `uranus.sol.lan`.
+- **IP: `192.168.1.48`**, DNS `uranus.sol.lan` (AdGuard rewrite). SSH: `boris@uranus.sol.lan`, key only.
 
 ### Survey (2026-12-19, read-only)
 
@@ -75,9 +76,39 @@ I decided on a clean base. Removed:
   held. Revoke both at the source.
 - **Open WebUI:** the desktop app, the pipx venv with its data, the launcher and the secret key.
 - **Brave:** the app, profiles, caches, preferences, HTTP storage, the keychain item and the installer DMG.
-- **Citrix Workspace:** user part removed. The system part (app, 11 launchd services, system folders,
-  pkg receipts) is removed by `~/uranus-setup-1.sh`, which needs `sudo`. The same script renames the
-  Mac to `uranus`.
+- **Citrix Workspace:** everything, including the app, 11 launchd services, system folders, pkg
+  receipts and user data. The system part was removed by `uranus-setup-1.sh`, run with `sudo` (verified:
+  nothing left).
+
+The same script renamed the Mac: ComputerName `Uranus`, LocalHostName and HostName `uranus`.
+`uranus.sol.lan` resolves to `192.168.1.48` through AdGuard.
+
+### Hardening
+`uranus-setup-2.sh` (run with `sudo`, deletes itself afterwards):
+- **Power:** never sleep on AC, no disk sleep, Power Nap off, Wake-on-LAN on. `disablesleep 1` keeps it
+  awake with the lid closed. The display sleeps after 5 minutes. `autorestart` is not supported on
+  MacBooks, but the battery rides through short power cuts.
+- **Firewall:** on, with signed apps allowed (sshd, Tailscale, Parsec). Stealth mode off so Uptime Kuma
+  can ping it.
+- **SSH:** keys only, via `/etc/ssh/sshd_config.d/000-uranus.conf`. The config is validated with
+  `sshd -t` and reverted if invalid. `authorized_keys` holds only Earth's key; a broken duplicate line
+  was removed (backup `~/.ssh/authorized_keys.bak-2026-12-19`). The iPhone and iPad need their own keys
+  before they can SSH in.
+
+**FileVault and restarts.** FileVault is on, which is right for a machine holding Ariel's memory. The
+catch: after *any* restart, the Mac waits at the unlock screen. SSH, Ollama and Ariel stay down until
+someone types the password on the Mac itself.
+- **Planned restarts** (updates): use `sudo fdesetup authrestart`, which unlocks once, automatically.
+- **Unplanned restarts:** rare, because the battery covers power cuts, but Ariel stays offline until I
+  unlock the Mac in person. Uptime Kuma will alert me.
+
+I accept this trade-off: encryption at rest matters more than unattended recovery.
+
+**Ollama must start without a login session.** Ollama.app only starts when a user logs into the
+desktop. In the deployment step it gets its own `launchd` service.
+
+Not done: a battery charge limit. The Mac stays plugged in, and Optimized Battery Charging is the
+fallback. AlDente would add a hard limit if battery health becomes a concern.
 
 Kept: **Ollama**, a candidate runtime for the local helper model (D3); Tailscale, which will be Ariel's
 way in from the iPhone and iPad; Parsec; VS Code; Claude.app.
