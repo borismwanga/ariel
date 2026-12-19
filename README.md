@@ -44,10 +44,25 @@ src/ariel/
   conversation/   the turn loop, what Ariel sees on each turn, her tools (recall, remember)
   memory/         Miranda: conversations, memories, hybrid search, local embeddings
   router/         Oberon: Claude calls, effort classifier
-  web/            chat UI (OrreryOS styled), login, streaming API
+  web/            chat UI and memory inspector (OrreryOS look), login, streaming API
 bench/            embeddings.py, effort.py, taste.py, taste_local.py: every model choice, measured
 tests/            uv run pytest -q
 ```
+
+## Interface
+
+Ariel's pages (`/` chat, `/memory` inspector) wear the [OrreryOS](https://github.com/borismwanga/orreryos) look:
+JetBrains Mono, the panel grammar (`// ARIEL.0xM13 — M4`), and the design tokens of all three palettes
+(`static/orrery.css`, a copy of OrreryOS's generated `design-system/dist/tokens.css`).
+
+| Setting | Default | What |
+|---|---|---|
+| `ARIEL_HOST_CODE` | `0xM13` | OrreryOS host code of the machine Ariel runs on, shown in the headers (Uranus: MacBook Air M1 13") |
+| `ARIEL_PALETTE` | `a` | Default palette: `a` strict mono · `b` blue · `c` mono + signal |
+
+The **PAL** button cycles the palette for that browser only (kept in local storage); picking the server's
+palette again drops the override. Both values come from the public `GET /api/ui`, so the sign-in page is
+styled too. Installed on an iPhone home screen, Ariel uses `static/apple-touch-icon.png`.
 
 ## Principles
 

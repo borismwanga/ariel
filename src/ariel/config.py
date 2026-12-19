@@ -22,6 +22,8 @@ class Settings:
     deep_model: str
     chat_effort: str
     deep_effort: str
+    host_code: str = "0xM13"   # OrreryOS host code of the machine Ariel runs on (Uranus: MacBook Air M1 13")
+    palette: str = "a"         # OrreryOS palette of the web pages: a, b or c (each browser can pick its own)
 
     @property
     def db_path(self) -> Path:
@@ -40,6 +42,8 @@ class Settings:
             deep_model=env("ARIEL_DEEP_MODEL", "claude-opus-5-5"),
             chat_effort=env("ARIEL_CHAT_EFFORT", "low"),
             deep_effort=env("ARIEL_DEEP_EFFORT", "medium"),
+            host_code=env("ARIEL_HOST_CODE", "0xM13"),
+            palette=env("ARIEL_PALETTE", "a").lower() if env("ARIEL_PALETTE", "a").lower() in ("a", "b", "c") else "a",
         )
 
 

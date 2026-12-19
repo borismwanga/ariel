@@ -6,20 +6,17 @@
 <meta name="theme-color" content="#0A0A0A">
 <title>Ariel · Memory</title>
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/orrery.css">
+<script src="/static/orrery.js"></script>
 <style>
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Bold.ttf); font-weight: 700; }
-  /* OrreryOS V1, palette A (orreryOS/design-system/dist/tokens.css) */
-  :root {
-    --o-bg: #0A0A0A; --o-surface: #121212; --o-hover: #1D1D1D; --o-line: #2A2A2A;
-    --o-disabled: #3A3A3A; --o-muted: #666666; --o-header: #888888; --o-key: #AAAAAA;
-    --o-text: #E0E0E0; --o-bright: #FFFFFF; --o-accent: #FFFFFF;
-    --o-highlight: rgba(255, 255, 255, 0.09); --o-warn: #E6C97A; --o-danger: #FF5555;
-  }
+  /* colours: OrreryOS tokens, all three palettes (orrery.css); orrery.js sets data-palette on <html> */
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--o-bg); color: var(--o-text);
-    font: 14px/1.6 "JetBrains Mono", ui-monospace, monospace;
+    font: 14px/1.6 var(--o-font-mono);
     padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 32px);
   }
   .wrap { max-width: 860px; margin: 0 auto; }
@@ -57,7 +54,8 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>// MEMORY.0xL13 — ARIEL</h1>
+    <h1>// MEMORY.<span data-host>0xM13</span> — ARIEL</h1>
+    <button type="button" data-palette-button title="Palette: A strict mono · B blue · C mono + signal (this browser)">PAL.A</button>
     <a href="/">← CHAT</a>
   </header>
   <div class="rule"></div>

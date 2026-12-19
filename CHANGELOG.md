@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-19 (UI · OrreryOS palettes)
+- The pages use OrreryOS's tokens for all three palettes (`static/orrery.css`) instead of a hand-copied palette A.
+- **PAL** button: A / B / C per browser; server default `ARIEL_PALETTE`. Theme colour follows the palette.
+- Host code in the headers from `ARIEL_HOST_CODE` (default `0xM13`, Uranus) instead of a hard-coded `0xL13`.
+- Public `GET /api/ui` (host code, palette). PNG icons for the iPhone home screen and the web manifest.
+- 40 tests.
+
 ## 2026-12-19 (M4 · Continuity)
 - **Diary (episodes).** Once a conversation has been quiet for 30 minutes, Haiku writes a dated entry
   (an episodic memory with topics and sensitivity). Small talk leaves no entry, and a conversation that

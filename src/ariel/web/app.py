@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from ariel.config import Settings
 from ariel.conversation.turn import Ariel, Event
 from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, STATUSES
 from ariel.memory.store import Store
@@ -87,6 +88,13 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
     @app.get("/health")
     def health() -> dict:
         return {"ok": True}
+
+    # the OrreryOS look: which machine Ariel runs on (the host code in the headers) and the default palette.
+    # Public: the login page is styled before signing in, and neither value is private.
+    @app.get("/api/ui")
+    def ui() -> dict:
+        settings = Settings.from_env()
+        return {"host": settings.host_code, "palette": settings.palette}
 
     @app.get("/")
     def index() -> FileResponse:

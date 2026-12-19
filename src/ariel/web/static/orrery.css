@@ -1,0 +1,117 @@
+/* OrreryOS V1 design tokens, all three palettes: a copy of orreryos/design-system/dist/tokens.css (generated there
+   from design-system/tokens). Update by copying that file again. data-palette="a|b|c" on <html> picks the palette. */
+
+:root, [data-palette="a"] {
+  --o-bg: #0A0A0A;
+  --o-surface: #121212;
+  --o-hover: #1D1D1D;
+  --o-selection: #2A2A2A;
+  --o-line: #2A2A2A;
+  --o-disabled: #3A3A3A;
+  --o-faint: #555555;
+  --o-muted: #666666;
+  --o-link: #808080;
+  --o-header: #888888;
+  --o-key: #AAAAAA;
+  --o-value2: #CCCCCC;
+  --o-text: #E0E0E0;
+  --o-bright: #FFFFFF;
+  --o-accent: #FFFFFF;
+  --o-accent-ink: #0A0A0A;
+  --o-fill: #AAAAAA;
+  --o-ok: #FFFFFF;
+  --o-highlight: rgba(255, 255, 255, 0.09);
+  --o-orbit: #FFFFFF;
+  --o-orbit-label: #A8A8A8;
+  --o-orbit-label-bright: #D9D9D9;
+  --o-warn: #E6C97A;
+  --o-danger: #FF5555;
+  --o-orbit-rgb: 255, 255, 255;
+}
+
+[data-palette="b"] {
+  --o-bg: #0A121B;
+  --o-surface: #101A24;
+  --o-hover: #17222D;
+  --o-selection: #1C2B39;
+  --o-line: #22303C;
+  --o-disabled: #2E3B47;
+  --o-faint: #3F4C58;
+  --o-muted: #56636F;
+  --o-link: #7DABCA;
+  --o-header: #87919A;
+  --o-key: #87919A;
+  --o-value2: #B4BDC4;
+  --o-text: #E5E9EC;
+  --o-bright: #E5E9EC;
+  --o-accent: #7DABCA;
+  --o-accent-ink: #0A121B;
+  --o-fill: #7DABCA;
+  --o-ok: #7DABCA;
+  --o-highlight: rgba(125, 171, 202, 0.15);
+  --o-orbit: #7DABCA;
+  --o-orbit-label: #87919A;
+  --o-orbit-label-bright: #B4BDC4;
+  --o-warn: #E6C97A;
+  --o-danger: #FF5555;
+  --o-orbit-rgb: 125, 171, 202;
+}
+
+[data-palette="c"] {
+  --o-bg: #121518;
+  --o-surface: #191D21;
+  --o-hover: #20252A;
+  --o-selection: #1C2A33;
+  --o-line: #2C3237;
+  --o-disabled: #3A3A3A;
+  --o-faint: #555555;
+  --o-muted: #666666;
+  --o-link: #808080;
+  --o-header: #888888;
+  --o-key: #AAAAAA;
+  --o-value2: #CCCCCC;
+  --o-text: #E0E0E0;
+  --o-bright: #FFFFFF;
+  --o-accent: #7DABCA;
+  --o-accent-ink: #121518;
+  --o-fill: #AAAAAA;
+  --o-ok: #FFFFFF;
+  --o-highlight: rgba(125, 171, 202, 0.13);
+  --o-orbit: #FFFFFF;
+  --o-orbit-label: #A8A8A8;
+  --o-orbit-label-bright: #D9D9D9;
+  --o-warn: #E6C97A;
+  --o-danger: #FF5555;
+  --o-orbit-rgb: 255, 255, 255;
+}
+
+:root {
+  --o-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --o-font-sans: Inter, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --o-font-read: var(--o-font-mono);
+  --o-size-caption: 10px;
+  --o-size-body: 12px;
+  --o-size-lead: 14px;
+  --o-size-clock: 44px;
+  --o-size-display: 72px;
+  --o-space-unit: 4px;
+  --o-space-panel-gap: 30px;
+  --o-space-panel-top: 50px;
+  --o-space-rule-short: 12px;
+  --o-space-rule-long: 30px;
+  --o-motion-fast: 120ms;
+  --o-motion-base: 200ms;
+  --o-motion-slow: 300ms;
+  --o-motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --o-orbit-alpha-faint: 0.06;
+  --o-orbit-alpha-dim: 0.12;
+  --o-orbit-alpha-mid: 0.35;
+  --o-orbit-alpha-hi: 0.95;
+}
+
+[data-type="mono"] { --o-font-read: var(--o-font-mono); }
+[data-type="sans"] { --o-font-read: var(--o-font-sans); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --o-motion-fast: 0ms; --o-motion-base: 0ms; --o-motion-slow: 0ms; }
+}
