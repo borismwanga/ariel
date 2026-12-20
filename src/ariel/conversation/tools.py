@@ -9,9 +9,13 @@ anything touches the memory.
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
+from ariel.config import REPO
 from ariel.memory.memories import KINDS, STABILITIES, Memory, describe
 
 MAX_EPISODE_DAYS = 62
+# about_me: her own docs, read-only and limited to these files. Changes: the newest part only.
+SELF_DOCS = {"overview": ("README.md", 12000), "decisions": ("docs/decisions.md", 16000),
+             "architecture": ("docs/architecture.md", 14000), "changes": ("CHANGELOG.md", 8000)}
 
 TOOLS = [
     {
@@ -59,6 +63,21 @@ TOOLS = [
         },
     },
     {
+        "name": "about_me",
+        "description": (
+            "Read your own documentation, to explain how you are made or why something is the way it is. "
+            "overview: what you can do and how you're built; decisions: the design decisions and their "
+            "reasons; architecture: the technical design; changes: the most recent changes to you."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {"part": {"type": "string", "enum": ["overview", "decisions", "architecture", "changes"]}},
+            "required": ["part"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "episodes",
         "description": (
             "Read your diary: summaries of your past conversations with Boris between two dates (inclusive, "
@@ -102,6 +121,17 @@ def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
              evidence: str | None = None, tz=None) -> ToolOutcome:
     if not isinstance(args, dict):
         return ToolOutcome("Invalid input: expected an object.", True, None)
+    if name == "about_me":
+        part = args.get("part")
+        if part not in SELF_DOCS:
+            return ToolOutcome(f"Invalid input: 'part' must be one of {', '.join(SELF_DOCS)}.", True, None)
+        path, limit = SELF_DOCS[part]
+        try:
+            text = (REPO / path).read_text(encoding="utf-8")
+        except OSError:
+            return ToolOutcome(f"Your {part} documentation isn't available on this machine.", True, None)
+        cut = "\n\n[… shortened]" if len(text) > limit else ""
+        return ToolOutcome(text[:limit] + cut, False, {"action": "recalled", "query": f"about me: {part}", "count": 1})
     if name == "episodes":
         try:
             start, end = date.fromisoformat(args.get("start", "")), date.fromisoformat(args.get("end", ""))
@@ -141,4 +171,4 @@ def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
         note = f" It replaces m{replaces}, kept as history." if replaces else ""
         return ToolOutcome(f"Stored as m{mid}.{note}", False,
                            {"action": "remembered", "id": mid, "content": content.strip(), "replaces": replaces})
-    return ToolOutcome(f"Unknown tool '{name}'. Available: recall, remember, episodes.", True, None)
+    return ToolOutcome(f"Unknown tool '{name}'. Available: recall, remember, episodes, about_me.", True, None)

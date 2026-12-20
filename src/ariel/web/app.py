@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from ariel.config import Settings
+from ariel.conversation.context import CHANNELS
 from ariel.conversation.turn import Ariel, Event, TurnUnfinished
 from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, STATUSES
 from ariel.memory.store import Store
@@ -35,6 +36,7 @@ class Login(BaseModel):
 class Message(BaseModel):
     text: str
     deep: bool = False
+    channel: str = "web"  # web · web-voice · spoken · voice-typed (see conversation/context.py CHANNELS)
 
 
 class Speak(BaseModel):
@@ -178,7 +180,8 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
 
         async def events():
             try:
-                async for item in ariel.turn(cid, body.text, channel="web", deep=body.deep):
+                channel = body.channel if body.channel in CHANNELS else "web"
+                async for item in ariel.turn(cid, body.text, channel=channel, deep=body.deep):
                     if isinstance(item, Reply):
                         yield sse("done", {"model": item.model, "stop_reason": item.stop_reason,
                                            "effort": item.effort})

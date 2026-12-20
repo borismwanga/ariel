@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2026-12-20 (she knows she hears, and how she is made)
+- **She knew neither:** her capabilities still said "you can't hear or play audio", and every message
+  said "Channel: web".
+- **Channels:** each message now tells her how it arrived and whether her reply will be heard: typed,
+  typed and read aloud, spoken (transcribed), spoken with an on-screen reply.
+  - Only known channel values are accepted.
+  - When her reply will be spoken, she writes for the ear: short sentences, no lists or symbols.
+- **Capabilities rewritten:**
+  - Her voice and hearing: she hears through transcription, so words but not tone, and names and
+    numbers can be misheard.
+  - New **"How you are made"** section: Uranus, her models, her memory, reflection, diary, nightly
+    review, backups, character bible, senses, and what's planned.
+- **`about_me` tool:** she can read her own README, decisions, architecture and recent changes
+  (read-only, those four files only).
+- Live check (spoken): "Est-ce que tu m'entends ?" → "Oui, … ta voix passe par une transcription, donc
+  je ne perçois ni le ton ni les silences". "Comment tu es faite ?" → an accurate, ear-friendly
+  explanation.
+- From now on: commit and push after every update.
+- Tests: 52 Python, plus 11 in Node.
+
 ## 2026-12-20 (conversation mode)
 - **Hands-free conversation** on `/voice`: the CONVERSATION button, `/converse`, or saying "mode
   conversation" / "gespreksmodus".

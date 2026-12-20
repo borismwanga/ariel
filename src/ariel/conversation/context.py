@@ -44,9 +44,22 @@ def system_blocks(persona_dir: Path, profile: list[dict] | None = None,
     return blocks
 
 
+# How a message reached Ariel, and whether her reply will be heard. Only these values are accepted.
+CHANNELS = {
+    "web": "typed in the chat; your reply is read on screen",
+    "web-voice": "typed in the chat; your reply is also read aloud in your voice",
+    "spoken": "spoken (transcribed by speech recognition); your reply is read aloud in your voice",
+    "spoken-text": "spoken (transcribed by speech recognition); your reply is read on screen",
+    "voice-typed": "typed on the voice page; your reply is read aloud in your voice",
+    "terminal": "typed in a terminal",
+    "test": "test",
+}
+
+
 def turn_note(now: datetime, channel: str, recalled: list[dict] | None = None) -> str:
     """The system note appended after each user message."""
-    note = f"Boris's local time: {now:%A %d %B %Y, %H:%M} ({now.tzname()}). Channel: {channel}."
+    how = CHANNELS.get(channel, CHANNELS["web"])
+    note = f"Boris's local time: {now:%A %d %B %Y, %H:%M} ({now.tzname()}). Message: {how}."
     if recalled:
         note += "\nPossibly relevant from your memory:\n" + "\n".join(f"- {describe(m)}" for m in recalled)
     return note

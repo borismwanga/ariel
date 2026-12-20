@@ -86,7 +86,7 @@ voice.onstate = (s) => {
 };
 voice.onerror = (m) => { $("reply").classList.add("error"); $("reply").textContent += "\n[voice: " + m + "]"; };
 
-async function send(text, deep = false) {
+async function send(text, deep = false, channel = voice.enabled ? "voice-typed" : "web") {
   voice.stop(); voice.unlock(); voice.begin();
   busy = true; state("thinking");
   $("said").textContent = "BORIS — " + text;
@@ -94,7 +94,7 @@ async function send(text, deep = false) {
   const mine = controller = new AbortController();  // an interrupted reply must not clean up after this one
   try {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-                                         body: JSON.stringify({ text, deep }), signal: mine.signal });
+                                         body: JSON.stringify({ text, deep, channel }), signal: mine.signal });
     if (r.status === 401) { location.href = "/"; return; }
     if (!r.ok) throw new Error("HTTP " + r.status);
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -236,7 +236,7 @@ function heard_(text) {
     ACTIONS[spoken.command.name]("");
     return state("idle");
   }
-  send(text, Boolean(spoken && spoken.arg));
+  send(text, Boolean(spoken && spoken.arg), voice.enabled ? "spoken" : "spoken-text");
 }
 ears.onlimit = talkEnd;
 $("orb").addEventListener("pointerdown", (e) => { e.preventDefault(); $("orb").setPointerCapture(e.pointerId); talkStart(); });

@@ -25,9 +25,17 @@ def run(ariel, cid, text):
 
 def test_web_tools_are_declared_with_approximate_location():
     names = {t["name"] for t in ALL_TOOLS}
-    assert {"recall", "remember", "episodes", "web_search", "web_fetch"} <= names
+    assert {"recall", "remember", "episodes", "about_me", "web_search", "web_fetch"} <= names
     search = next(t for t in ALL_TOOLS if t["name"] == "web_search")
     assert search["user_location"] == {"type": "approximate", "country": "BE", "timezone": "Europe/Brussels"}
+
+
+def test_about_me_reads_her_own_docs_only(memory):
+    from ariel.conversation.tools import run_tool
+    r = run_tool(memory, "about_me", {"part": "overview"}, 1)
+    assert not r.is_error and "Ariel" in r.result
+    assert run_tool(memory, "about_me", {"part": "../../secrets.env"}, 1).is_error
+    assert run_tool(memory, "about_me", {}, 1).is_error
 
 
 def test_paused_search_resumes_and_sources_are_reported(settings, store, memory):
