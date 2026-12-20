@@ -260,6 +260,7 @@ const ACTIONS = {
     MSG("Palette now: " + orrery.palette().toUpperCase() + ". Use /palette a, b, c or reset (A strict mono · B blue · C mono + signal).");
   },
   memory: () => { location.href = "/memory"; },
+  converse: () => MSG("Conversation mode lives on the voice page: open RING, then CONVERSATION."),
   status: async () => {
     const r = await fetch("/api/status");
     if (!r.ok) return MSG("Status unavailable (HTTP " + r.status + ").");

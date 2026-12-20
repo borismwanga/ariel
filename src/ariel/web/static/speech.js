@@ -57,7 +57,17 @@
     return { feed: (delta) => { buffer += delta; return take(false); }, flush: () => take(true) };
   }
 
-  const api = { speakable, splitter };
+  // Conversation mode hears the room, including Ariel's own voice from the speakers. True when `heard` is
+  // mostly words she has just said: an echo, not Boris. Short fragments (1–2 words) can't be told apart
+  // and count as echo while she speaks.
+  function echo(heard, spoken) {
+    const words = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().match(/[a-z0-9]+/g) || [];
+    const h = words(heard), said = new Set(words(spoken.join(" ")));
+    if (h.length <= 2) return true;
+    return h.filter((w) => said.has(w)).length / h.length >= 0.6;
+  }
+
+  const api = { speakable, splitter, echo };
   if (typeof module !== "undefined") module.exports = api;
   else root.ArielSpeech = api;
 })(typeof window !== "undefined" ? window : globalThis);

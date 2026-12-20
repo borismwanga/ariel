@@ -14,6 +14,7 @@
 <script src="/static/speech.js"></script>
 <script src="/static/voice.js"></script>
 <script src="/static/ears.js"></script>
+<script src="/static/conversation.js"></script>
 <script src="/static/orb.js"></script>
 <style>
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
@@ -30,6 +31,7 @@
   a, button { font: inherit; color: var(--o-key); }
   button { background: none; border: 1px solid var(--o-line); padding: 2px 8px; cursor: pointer; text-transform: uppercase; }
   button:hover { background: var(--o-hover); color: var(--o-bright); }
+  button.on { background: var(--o-highlight); color: var(--o-bright); }
   :focus-visible { outline: 1px solid var(--o-accent); outline-offset: 2px; }
   .rule { border-top: 1px solid var(--o-line); margin: 8px 0; }
   main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -49,6 +51,7 @@
 <header class="wrap">
   <h1>// ARIEL.<span data-host>0xM13</span> — <span id="state">IDLE</span></h1>
   <a href="/">← CHAT</a>
+  <button type="button" id="conv" title="Hands-free: just talk; Ariel answers when you've finished. /converse">CONVERSATION</button>
   <button type="button" data-palette-button>PAL.A</button>
 </header>
 <div class="wrap"><div class="rule"></div></div>
@@ -61,17 +64,19 @@
     <textarea id="text" rows="1" placeholder="Talk to Ariel (she answers aloud)" aria-label="Message"></textarea>
     <button type="submit">SEND</button>
   </form>
-  <div class="caption" id="caption">HOLD THE RING OR SPACE — TALK · ENTER — SEND · ESC — STOP · /help</div>
+  <div class="caption" id="caption">HOLD THE RING OR SPACE — TALK · CONVERSATION — HANDS-FREE · ESC — STOP · /help</div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const voice = ArielVoice, ears = ArielEars;
+const voice = ArielVoice, ears = ArielEars, conv = ArielConversation;
 voice.enabled = true;                       // this page always speaks, unless /silence (not saved)
-const orb = new ArielOrb($("orb"), (n) => ears.levels(n) || voice.levels(n));
+const orb = new ArielOrb($("orb"), (n) => ears.levels(n) || voice.levels(n) || conv.levels(n));
 let controller = null, busy = false;
 
 // state shown in the header (and by the ring): IDLE · LISTENING · THINKING · SPEAKING
+// In conversation mode, "idle" is "listening": the microphone is open and the ring follows the room.
 function state(s) {
+  if (s === "idle" && conv.active) s = "listening";
   orb.set(s);
   $("state").textContent = s.toUpperCase();
 }
@@ -86,10 +91,10 @@ async function send(text, deep = false) {
   busy = true; state("thinking");
   $("said").textContent = "BORIS — " + text;
   $("reply").textContent = ""; $("reply").classList.remove("error");
-  controller = new AbortController();
+  const mine = controller = new AbortController();  // an interrupted reply must not clean up after this one
   try {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-                                         body: JSON.stringify({ text, deep }), signal: controller.signal });
+                                         body: JSON.stringify({ text, deep }), signal: mine.signal });
     if (r.status === 401) { location.href = "/"; return; }
     if (!r.ok) throw new Error("HTTP " + r.status);
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -112,8 +117,10 @@ async function send(text, deep = false) {
     if (e.name !== "AbortError") { $("reply").classList.add("error"); $("reply").textContent += "\n" + e.message; }
     voice.stop();
   } finally {
-    busy = false; controller = null;
-    if (!voice.playing) state("idle");
+    if (controller === mine) {
+      busy = false; controller = null;
+      if (!voice.playing) state("idle");
+    }
   }
 }
 
@@ -130,6 +137,7 @@ const ACTIONS = {
                      MSG("PAL." + orrery.palette().toUpperCase())),
   memory: () => { location.href = "/memory"; },
   status: () => { location.href = "/"; },
+  converse: () => toggleConversation(),
 };
 
 $("form").addEventListener("submit", (e) => {
@@ -149,9 +157,50 @@ $("text").addEventListener("keydown", (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { ears.cancel(); stop(); } });
 
+// Conversation mode (conversation.js): hands-free. Scribe ends each turn; the turn is handled like a
+// push-to-talk result. Talking over Ariel interrupts her, unless it's her own voice coming back (echo).
+const recent = () => [$("reply").textContent.slice(-500)];
+const interruptible = () => voice.playing || busy;
+conv.onpartial = (text) => {
+  if (interruptible()) {
+    if (ArielSpeech.echo(text, recent())) return;   // her own voice through the speakers
+    stop();                                         // Boris is talking: she stops and listens
+  }
+  $("said").textContent = "BORIS — " + text + " …";
+  state("listening");
+};
+conv.onturn = (text) => {
+  if (interruptible() && ArielSpeech.echo(text, recent())) return;
+  if (interruptible()) stop();
+  heard_(text);
+};
+conv.onstatus = (s) => {
+  if (s === "quiet") MSG("Conversation mode switched itself off after 3 quiet minutes (streamed audio is billed).");
+  $("conv").textContent = conv.active ? "CONVERSATION.ON" : "CONVERSATION";
+  $("conv").classList.toggle("on", conv.active);
+  if (s === "closed" && !busy && !voice.playing) state("idle");
+};
+conv.onerror = (m) => MSG("Conversation mode: " + m);
+async function toggleConversation() {
+  if (conv.active) { conv.stop(); return MSG("Conversation mode off."); }
+  voice.unlock();
+  try {
+    await conv.start(voice.ctx);
+    MSG("Conversation mode: just talk. I answer when you've finished. Headphones avoid echo.");
+    state("idle");
+  } catch (e) {
+    MSG(e.name === "NotAllowedError" ? "Microphone blocked: allow it for this site, then try again." : e.message);
+  }
+  conv.onstatus("");
+}
+$("conv").addEventListener("click", toggleConversation);
+if (!conv.supported) $("conv").title = "Conversation mode needs https://ariel.sol.lan and a recent browser.";
+
 // Push-to-talk: hold the ring (touch or mouse) or Space. Pressing while she speaks or thinks interrupts her.
+// In conversation mode the microphone is already open: pressing only interrupts her.
 let holding = false;
 async function talkStart() {
+  if (conv.active) return stop();
   if (holding) return;
   holding = true;
   stop();                                   // barge-in: her voice and any reply in progress stop

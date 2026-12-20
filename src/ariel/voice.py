@@ -7,6 +7,7 @@ system's own names given as keyterms (the listening test heard "Proxmox" as "Roc
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -43,6 +44,24 @@ def call(req: urllib.request.Request, timeout: int = 60) -> bytes:
         raise VoiceError(f"ElevenLabs: {message}") from None
     except OSError as e:
         raise VoiceError(f"ElevenLabs unreachable: {e}") from None
+
+
+LIVE_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime"
+LIVE_MODEL = "scribe_v3_live"
+LIVE_SECONDS = 900  # one conversation-mode session (the token itself expires after 15 minutes unused)
+
+
+def live_session() -> dict:
+    """For conversation mode: a single-use token for Scribe realtime, so the browser connects to ElevenLabs
+    directly without ever holding the API key. The token is consumed on first use."""
+    req = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/single-use-token/realtime_scribe?max_session_duration_seconds={LIVE_SECONDS}",
+        b"", {"xi-api-key": key()}, method="POST")
+    token = json.loads(call(req, timeout=30))["token"]
+    query = [("token", token), ("model_id", LIVE_MODEL), ("audio_format", "pcm_16000"),
+             ("commit_strategy", "turn_prediction")] + [("keyterms", t) for t in KEYTERMS]
+    return {"url": LIVE_URL + "?" + urllib.parse.urlencode(query), "sample_rate": 16000,
+            "max_seconds": LIVE_SECONDS}
 
 
 def hear(audio: bytes, mime: str) -> dict:

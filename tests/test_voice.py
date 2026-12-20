@@ -57,6 +57,16 @@ def test_voice_page_is_served(client):
     assert r.status_code == 200 and "ArielOrb" in r.text and "ears.js" in r.text
 
 
+def test_live_session_gives_a_token_url_not_the_key(client, monkeypatch):
+    monkeypatch.setattr(web, "live_session", lambda: {
+        "url": "wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=sutkn_x&model_id=scribe_v3_live",
+        "sample_rate": 16000, "max_seconds": 900})
+    assert client.post("/api/hear/live").status_code == 401
+    client.post("/api/login", json={"password": "password1"})
+    r = client.post("/api/hear/live").json()
+    assert "token=sutkn_" in r["url"] and "xi-api-key" not in r["url"] and r["sample_rate"] == 16000
+
+
 def test_hear_needs_login_and_returns_text(client):
     audio = b"\x1aE\xdf\xa3fake-webm"
     assert client.post("/api/hear", content=audio, headers={"Content-Type": "audio/webm"}).status_code == 401

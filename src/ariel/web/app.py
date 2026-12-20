@@ -16,7 +16,7 @@ from ariel.config import Settings
 from ariel.conversation.turn import Ariel, Event, TurnUnfinished
 from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, STATUSES
 from ariel.memory.store import Store
-from ariel.voice import MAX_AUDIO, VoiceError
+from ariel.voice import MAX_AUDIO, VoiceError, live_session
 from ariel.voice import hear as stt
 from ariel.voice import speak as tts
 from ariel.router.claude import Reply
@@ -124,6 +124,14 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
         audio = await request.body()
         try:
             return await asyncio.to_thread(stt, audio, request.headers.get("content-type", "audio/webm"))
+        except VoiceError as e:
+            raise HTTPException(502, str(e))
+
+    @app.post("/api/hear/live", dependencies=[Depends(signed_in)])
+    async def hear_live() -> dict:
+        """Conversation mode: a Scribe realtime URL with a single-use token (the key stays on Uranus)."""
+        try:
+            return await asyncio.to_thread(live_session)
         except VoiceError as e:
             raise HTTPException(502, str(e))
 

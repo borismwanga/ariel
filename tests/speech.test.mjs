@@ -36,6 +36,15 @@ test("links, markdown and code are not read aloud", () => {
   assert.equal(S.speakable("## Plan\n- first\n- second"), "Plan first second");
 });
 
+test("her own voice heard back is echo; Boris talking over her is not", () => {
+  const spoken = ["Demain il fera gris et doux, autour de huit degrés.", "Une veste avec capuche suffira."];
+  assert.equal(S.echo("il fera gris et doux autour de huit", spoken), true);
+  assert.equal(S.echo("une veste avec capuche", spoken), true);
+  assert.equal(S.echo("ok", spoken), true);                                      // too short to tell
+  assert.equal(S.echo("attends, et pour samedi alors ?", spoken), false);
+  assert.equal(S.echo("Ariel stop, je dois partir maintenant", spoken), false);
+});
+
 test("a very long sentence is cut at a comma, never sent whole", () => {
   const long = "word, ".repeat(120);
   const parts = speak([long]);

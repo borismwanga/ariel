@@ -16,6 +16,8 @@
       spoken: ["silence", "mute", "stil", "tais-toi", "be quiet", "wees stil"] },
     { name: "voice", aliases: ["voix", "stem"], help: "voice back on (voice page)",
       spoken: ["parle", "tu peux parler", "speak", "voice on", "praat maar"] },
+    { name: "converse", aliases: ["conversation", "conv", "gesprek"], help: "conversation mode on/off: hands-free (voice page)",
+      spoken: ["mode conversation", "conversation mode", "gespreksmodus", "on discute"] },
     { name: "palette", aliases: ["pal"], args: "a | b | c | reset", help: "change the colours in this browser" },
     { name: "memory", aliases: ["mem", "memoire", "geheugen"], help: "open the memory page" },
     { name: "status", aliases: ["etat"], help: "what Ariel is running on right now" },

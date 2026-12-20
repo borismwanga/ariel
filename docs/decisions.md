@@ -268,7 +268,14 @@ the cloud (Boris's choice), and local engines were tested to be sure.
 - **Built 2026-12-20: speaking, then push-to-talk hearing** (Scribe runs in the cloud, so it doesn't
   need new hardware). Keyterms for the system's names: on the same recording, every name came out right
   and the word error rate went to 19.4 %.
-- **Conversation mode** (`scribe_v3_live`, hands-free) comes later.
+- **Conversation mode, built 2026-12-20:** `scribe_v3_live` with `commit_strategy=turn_prediction`, so
+  Scribe ends each turn.
+  - The browser streams 16 kHz PCM directly to ElevenLabs with a **single-use token** from
+    `/api/hear/live` (15-minute sessions, renewed automatically); the key stays on Uranus.
+  - Echo: the browser's echo cancellation, plus a filter that ignores what matches her recent words.
+  - Cost guard: it switches off after 3 minutes without a turn.
+  - Protocol checked from Uranus with my recording (`bench/voice/live.py`): turns committed correctly,
+    keyterms applied live.
 - **Trade-off, accepted:** Boris's voice now goes to ElevenLabs. D3 preferred keeping voice at home;
   this hardware can't, and the local test confirmed it. Zero retention at ElevenLabs is enterprise-only.
   Revisit on new hardware.

@@ -63,7 +63,8 @@ src/ariel/
   router/         Oberon: Claude calls, effort classifier
   web/            the pages and their API: chat, /memory, /voice (OrreryOS look)
     static/       commands.js (typed and spoken commands), speech.js and voice.js (her voice),
-                  ears.js (push-to-talk), orb.js (particle ring), orrery.js and orrery.css (palettes)
+                  ears.js (push-to-talk), conversation.js (hands-free), orb.js (particle ring),
+                  orrery.js and orrery.css (palettes)
   voice.py        speaking and hearing (ElevenLabs: her voice, Scribe)
   nightly.py      the 03:30 job: diary, encrypted backup to Sol, consolidation
 bench/            every model choice, measured: embeddings, effort, taste tests, voice/ (tts, stt)
@@ -102,7 +103,14 @@ Ariel speaks with her own ElevenLabs voice (D12).
   - Talking while she speaks interrupts her.
   - The microphone is only on while held. It needs `https://ariel.sol.lan`: browsers refuse it on plain
     http.
-- **Conversation mode** (hands-free, realtime) comes later.
+- **Conversation mode, hands-free:** **CONVERSATION** on `/voice` (or `/converse`, or say "mode
+  conversation"). Just talk.
+  - Scribe realtime (`scribe_v3_live`) decides when I've finished a turn and Ariel answers. The ring
+    follows the room.
+  - Talking over her interrupts her. Her own voice coming back through the speakers is recognised as echo
+    and ignored; headphones avoid echo entirely.
+  - The browser connects with a single-use token, so the key stays on Uranus.
+  - It switches itself off after 3 quiet minutes, because streamed audio is billed.
 - The free ElevenLabs plan is for testing; daily voice use needs a paid plan.
 
 ## Commands
@@ -117,6 +125,7 @@ matching ones.
 | `/deep [message]` | "réfléchis bien …" · "think carefully …" · "denk goed na …" | the deep model (Opus) for one message. The phrases work typed too. |
 | `/stop` or **Esc** | "stop" · "arrête" · "hou op" | stops the reply in progress (not saved) |
 | `/silence` · `/voice` | "silence" · "tais-toi" · "stil" / "parle" · "speak" | her voice off and on |
+| `/converse` | "mode conversation" · "conversation mode" · "gespreksmodus" | hands-free conversation on and off (voice page) |
 | `/palette a\|b\|c\|reset` | | colours in this browser |
 | `/memory` | | opens the memory page |
 | `/status` | | model, effort, memory counts, host, palette |

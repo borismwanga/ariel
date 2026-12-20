@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2026-12-20 (conversation mode)
+- **Hands-free conversation** on `/voice`: the CONVERSATION button, `/converse`, or saying "mode
+  conversation" / "gespreksmodus".
+  - `conversation.js`: microphone → AudioWorklet → 16 kHz PCM (resampler exact at 48 kHz) → 100 ms
+    chunks over a WebSocket to Scribe realtime (`scribe_v3_live`, turn prediction, keyterms).
+  - Partials show my words live; each committed turn is handled like push-to-talk (a command or a
+    message).
+  - Talking over Ariel interrupts her. The echo filter (`speech.js`, tested) ignores her own words coming
+    back through the speakers.
+  - `POST /api/hear/live` returns a single-use token URL, so the key stays on Uranus. Sessions are 15
+    minutes and renew automatically.
+  - Switches itself off after 3 quiet minutes (streamed audio is billed).
+- Protocol check from Uranus with my recording (`bench/voice/live.py`): token accepted, 24 keyterms,
+  turns committed at the right places ("… le projet Vega ?" at 7.9 s), Proxmox and Jupiter heard right
+  live.
+- Fixed: an interrupted reply could clear the state of the next one (voice page).
+- Tests: 50 Python, plus 11 in Node.
+
 ## 2026-12-20 (Ariel hears me)
 - **Push-to-talk:** hold the ring (or Space) on `/voice`, or hold **TALK** in the chat; speak; release.
   - `ears.js` records (the microphone is on only while held) and posts to `POST /api/hear` (signed in,
