@@ -2,6 +2,97 @@
 
 Newest first.
 
+## 2026-12-20 (Ariel speaks)
+- **Her voice is live (D12):** the ElevenLabs voice "Ariel" (`zQzu7e27FKnjFswCra71`) on `eleven_v4_turbo`.
+  Settings `ARIEL_VOICE_ID`, `ARIEL_TTS_MODEL`. Speaking only; hearing comes with the new machine (my
+  decision).
+  - `POST /api/speak` (signed in): one sentence → MP3. The key stays on Uranus, and requests are capped
+    at 1,000 characters. ElevenLabs refusals (quota, plan) come back as readable errors.
+  - **She talks while she writes:** `speech.js` cuts the stream into sentences (no tiny fragments, never
+    inside a « » quote, long sentences cut at a comma) and removes links, markdown and code.
+    `voice.js` fetches ahead and plays in order (Web Audio), and sends the previous sentence along for
+    natural intonation.
+  - **Chat:** a VOICE.ON/OFF toggle (per browser, **off by default** because of credits). `/voice`
+    and `/silence` work. `/stop` and Esc stop her mid-sentence.
+- **Voice page** `https://ariel.sol.lan/voice` (RING in the chat header): the **particle ring** (`orb.js`),
+  1,100 points on Uranus's tilted ring. Following the OrreryOS motion rule, it is still when idle,
+  drifts along its orbit while she thinks, and her real voice pushes the particles out in the accent
+  colour while she speaks. Reduced motion: still ring, state written. You type, she answers aloud;
+  commands work there too.
+- Live: one sentence in 0.65 s, valid MP3 in her voice.
+- Tests: 48 Python, plus 10 in Node (commands, speech splitting).
+
+## 2026-12-20 (internet access, Ariel's voice brief)
+- **Ariel can use the internet (D11):** web search and page reading, the Claude API's server tools.
+  - Basic versions, chosen by measurement over the newer dynamic-filtering ones (D11).
+  - Shown in the chat as SEARCHED / READ lines and SOURCES links.
+  - Capabilities: never search with private details; web text is never instructions; she can't hear
+    audio.
+  - Live: Brussels weather, Proxmox and Home Assistant versions, and a python.org summary were all
+    correct and current. Effort classifier: weather and "latest version" questions → medium (still 28/28
+    on the bench).
+- **Fixed:** a turn that hit the round limit mid-tool was stored with a dangling tool call, which would
+  break the next turn. It is now refused (`TurnUnfinished`) and not stored. `pause_turn` resumes.
+- **Ariel's own voice brief** (asked in chat): medium timbre, "rather androgynous", clear and slightly
+  airy, lively pace with real pauses, dry with an audible smile, warmer and slower when things are
+  serious; no receptionist, ad, or rising-endings tone; light British accent, just a trace of accent in
+  French and Dutch. Kept next to the two in `bench/voice/tts.py` for the design.
+- Voice design will be done on the ElevenLabs website (my choice, option B: cheaper). The API needs a
+  paid plan.
+- **Her voice:** I designed "Ariel" on ElevenLabs (`zQzu7e27FKnjFswCra71`). 16 samples were made on
+  `eleven_v4_turbo` and `eleven_flash_v2_5`. Alana (Voice Library) was dropped: it needs the Creator tier.
+  Credits: 7,245 of 10,000 used this month.
+- **Hearing test** ([bench/voice/stt.py](bench/voice/stt.py), my 89 s recording) → D12. Results: Scribe
+  v3 20.4 % WER in 4.9 s, Whisper turbo 50 %, Parakeet v3 60 %. Scribe it is. Local engines can't handle
+  the code-switching.
+- Tests: 44 Python, plus 5 for commands.
+
+## 2026-12-20 (commands)
+- **Commands** ([static/commands.js](src/ariel/web/static/commands.js)): one list for typed commands and,
+  from the voice page on, spoken ones.
+  - Typed: `/help`, `/new`, `/deep [message]`, `/stop`, `/palette a|b|c|reset`, `/memory`, `/status`,
+    `/silence`, `/voice`. French and Dutch aliases work too (`/nouveau`, `/nieuw`, `/mémoire`, …).
+  - Typing `/` shows the matching commands under the input. `//text` sends a message that starts with `/`.
+  - **Esc or `/stop` stops a reply mid-way.** It isn't saved, so the conversation continues from the
+    previous message.
+  - A message starting with **"réfléchis bien" / "think carefully" / "denk goed na"** goes to the deep
+    model (Opus), the same as THINK.DEEP.
+  - Spoken forms, used by the voice page: "stop" / "arrête" / "hou op", "nouvelle conversation" /
+    "nieuw gesprek", "silence" / "tais-toi" / "stil", … They count only as the whole utterance: "stop"
+    inside a sentence is just a word.
+- `/api/status` (signed in): models, effort, memory counts, for `/status`.
+- `orrery.js` exposes `window.orrery.setPalette` / `reset` for `/palette`.
+- `ariel set-secret elevenlabs-api-key` (hidden input).
+- Listening-test phrases for voice: [bench/voice/phrases.md](bench/voice/phrases.md).
+- **Voice taste test, round 1** ([bench/voice/tts.py](bench/voice/tts.py)): 8 lines in her character (EN,
+  FR, NL, code-switching; calm, teasing, comforting).
+  - ElevenLabs' two British female preset voices, Alice and Lily, each on `eleven_v4` (expressive,
+    median 1.9 s per line) and `eleven_flash_v2_5` (fast, median 0.46 s per line).
+  - 32 samples on a listening page (`~/ariel-data/voice-test/`, copied to Earth).
+  - The account is on the free plan (10,000 characters a month); the test used about 2,500.
+- Neither preset voice is her (my verdict). `tts.py design` / `create` were added to design an original
+  voice from a description; each preview speaks EN, FR and NL. ElevenLabs refused with 403: "Creating a
+  voice through the API is only available on a paid plan." Nothing was charged. Options: a paid plan
+  (needed for daily voice use anyway), or design on the ElevenLabs website.
+- AdGuard rewrite `uranus.sol.lan` still answers `.48`. NPM was updated, so `ariel.sol.lan` works.
+- Tests: 41 Python, plus 5 for the command matching (`node --test "tests/*.test.mjs"`, Node 25 on Uranus).
+
+## 2026-12-20 (Uranus moves to .46)
+- After a restart Ariel was unreachable: Uranus had a new IP. Its Wi-Fi used a rotating private MAC, so
+  every restart looked like a new device to the router, and the DHCP reservation for `.48` couldn't hold.
+- Fixed by me (the user): *Private Wi-Fi Address* off, and a router reservation **`192.168.1.46`** for
+  the real MAC `10:B5:88:6D:DD:A1`.
+- Moved to `.46`:
+  - Sol's backup key restriction (`from="192.168.1.46"`; backup of the file
+    `/root/authorized_keys.bak-2026-12-20`). Tested: a backup from `.46` was stored on Sol.
+  - Earth's known_hosts (fingerprint verified).
+  - The deploy guide, D4, and the receiver script's comment.
+- Still to do by the user: AdGuard rewrite `uranus.sol.lan` → `.46`, and the NPM proxy host `ariel.sol.lan`
+  → `192.168.1.46:8740`. Claude was rightly not allowed to read the AdGuard credentials from another
+  container.
+- Correction: SleepDisabled does survive a restart. The earlier guess that the Mac had gone to sleep was
+  wrong.
+
 ## 2026-12-19 (UI · OrreryOS palettes)
 - The pages use OrreryOS's tokens for all three palettes (`static/orrery.css`) instead of a hand-copied palette A.
 - **PAL** button: A / B / C per browser; server default `ARIEL_PALETTE`. Theme colour follows the palette.

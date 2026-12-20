@@ -31,6 +31,8 @@ EXAMPLES = {
         "rédige une réponse polie à ce message", "give me a plan for the weekend",
         "wat zijn mijn prioriteiten deze week?", "remember that I changed teams at work",
         "c'est quoi la différence entre un ETF et une action ?", "fix this sentence for me",
+        "quel temps il va faire demain ?", "what's the weather like this weekend?",
+        "hoe laat sluit de supermarkt vandaag?", "what's the latest version of Proxmox?",
     ],
     "high": [
         "should I accept the job offer or stay where I am?",

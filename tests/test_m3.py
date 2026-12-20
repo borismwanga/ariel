@@ -130,6 +130,14 @@ def client(settings, store, memory):
     return c
 
 
+def test_status_for_the_status_command(client, memory):
+    memory.add("Boris likes tea.")
+    memory.add("Boris has a cat.", status="proposed")
+    s = client.get("/api/status").json()
+    assert s["memories"] == 1 and s["proposed"] == 1 and s["reviews"] == 0
+    assert s["chat_model"] and s["deep_model"] and s["host"]
+
+
 def test_inspector_api(client, memory):
     mid = client.post("/api/memories", json={"content": "Boris lives in Brussels.", "tags": ["home"]}).json()["id"]
     proposed = memory.add("Boris has a sister.", status="proposed")

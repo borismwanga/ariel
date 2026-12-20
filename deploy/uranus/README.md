@@ -7,11 +7,11 @@
 | Data | `~/ariel-data/` (`ariel.db`, `logs/`, `taste/`, `backups/`, `nightly.json`), never in git |
 | Secrets | `~/ariel-data/secrets.env`, mode 600, on the FileVault disk: `anthropic-api-key`, `login-hash`. Not the Keychain, which is locked in SSH sessions. |
 | Service | LaunchAgent `lan.sol.ariel`, port 8740 |
-| Address | `https://ariel.sol.lan` through Io (NPM on Jupiter) → `192.168.1.48:8740` |
+| Address | `https://ariel.sol.lan` through Io (NPM on Jupiter) → `192.168.1.46:8740` |
 
 ## One-time setup
 
-These steps need a real terminal (`ssh -t boris@192.168.1.48 "…"`) because they ask for input.
+These steps need a real terminal (`ssh -t boris@192.168.1.46 "…"`) because they ask for input.
 
 1. **API key.** In the Claude Console, create a key named `ariel-uranus`. While there, set a monthly spend
    limit on its workspace: that is the hard budget cap. Then store it. The command prompts with hidden
@@ -45,11 +45,11 @@ These steps need a real terminal (`ssh -t boris@192.168.1.48 "…"`) because the
    curl -s localhost:8740/health
    ```
 5. **Proxy and DNS.**
-   - **NPM (Io):** proxy host `ariel.sol.lan` → `http://192.168.1.48:8740`, with websockets on, the
+   - **NPM (Io):** proxy host `ariel.sol.lan` → `http://192.168.1.46:8740`, with websockets on, the
      `*.sol.lan` certificate, and Force SSL.
    - **AdGuard (Europa):** no change needed, because the `*.sol.lan` wildcard already points at Io.
    - **NPM, Advanced tab:** add `proxy_buffering off;` so replies stream word by word.
-6. **Monitoring:** add an HTTP monitor in Callisto (Uptime Kuma) on `http://192.168.1.48:8740/health`.
+6. **Monitoring:** add an HTTP monitor in Callisto (Uptime Kuma) on `http://192.168.1.46:8740/health`.
 
 ## Nightly job and backups (M4)
 
@@ -89,9 +89,9 @@ database. Needs `age` 1.4 or later wherever you decrypt.
 launchctl bootout gui/$(id -u)/lan.sol.ariel
 # 2. fetch the backup you want from Sol to Uranus (from Earth)
 ssh root@192.168.1.45 'ls -1t /var/backups/ariel/'
-ssh root@192.168.1.45 'cat /var/backups/ariel/<file>' | ssh boris@192.168.1.48 'cat > /tmp/restore.db.age'
+ssh root@192.168.1.45 'cat /var/backups/ariel/<file>' | ssh boris@192.168.1.46 'cat > /tmp/restore.db.age'
 # 3. decrypt with the key streamed from Earth (it never touches Uranus's disk)
-cat C:\Users\boris\.ariel\backup-identity.txt | ssh boris@192.168.1.48 "/opt/homebrew/bin/age -d -i /dev/stdin -o /tmp/restore.db /tmp/restore.db.age"
+cat C:\Users\boris\.ariel\backup-identity.txt | ssh boris@192.168.1.46 "/opt/homebrew/bin/age -d -i /dev/stdin -o /tmp/restore.db /tmp/restore.db.age"
 # 4. on Uranus: check it, keep the current database aside, put the restored one in place
 sqlite3 /tmp/restore.db 'PRAGMA integrity_check'
 mv ~/ariel-data/ariel.db ~/ariel-data/ariel.db.before-restore

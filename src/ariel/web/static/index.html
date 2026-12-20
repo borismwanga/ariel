@@ -12,6 +12,9 @@
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/orrery.css">
 <script src="/static/orrery.js"></script>
+<script src="/static/commands.js"></script>
+<script src="/static/speech.js"></script>
+<script src="/static/voice.js"></script>
 <style>
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Bold.ttf); font-weight: 700; }
@@ -37,7 +40,7 @@
     outline: 1px solid var(--o-accent); outline-offset: 2px;
   }
   .toggle input { position: absolute; opacity: 0; }
-  .toggle:has(input:checked) { background: var(--o-highlight); color: var(--o-bright); }
+  .toggle:has(input:checked), button.on { background: var(--o-highlight); color: var(--o-bright); }
   main { flex: 1; overflow-y: auto; }
   #log { max-width: 760px; margin: 0 auto; padding: 8px 0 24px; }
   .msg { margin: 0 0 20px; }
@@ -46,6 +49,7 @@
   .body { white-space: pre-wrap; overflow-wrap: anywhere; }
   .msg.boris .body { color: var(--o-header); }
   .msg.error .body { color: var(--o-danger); }
+  .msg.system .body { color: var(--o-muted); font-size: 12px; }
   .caret::after { content: "▍"; color: var(--o-muted); animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
   footer { padding-bottom: 12px; }
@@ -63,6 +67,8 @@
 <header>
   <h1>// ARIEL.<span data-host>0xM13</span> — <span id="state">M4</span></h1>
   <a class="toggle" id="memory" href="/memory" style="text-decoration:none">MEMORY</a>
+  <a class="toggle" href="/voice" style="text-decoration:none" title="Ariel's voice page: the ring, and she answers aloud">RING</a>
+  <button type="button" id="voice" title="Ariel reads her replies aloud (this browser). /voice · /silence">VOICE.OFF</button>
   <button type="button" data-palette-button title="Palette: A strict mono · B blue · C mono + signal (this browser)">PAL.A</button>
   <label class="toggle" title="Send the next message to the deeper model"><input type="checkbox" id="deep">THINK.DEEP</label>
   <button id="new" type="button" title="Start a new conversation">NEW</button>
@@ -81,13 +87,15 @@
     <input type="password" id="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
     <button type="submit">ENTER</button>
   </form>
-  <div class="caption" id="caption">ENTER — SEND · SHIFT+ENTER — NEW LINE</div>
+  <div class="caption" id="caption">ENTER — SEND · SHIFT+ENTER — NEW LINE · / — COMMANDS</div>
 </footer>
 <script>
 const $ = (id) => document.getElementById(id);
 const log = $("log");
 const MODEL_NAMES = { "claude-sonnet-5-5": "SONNET 5.5", "claude-opus-5-5": "OPUS 5.5", "claude-haiku-5-5": "HAIKU 5.5" };
+const HINT = "ENTER — SEND · SHIFT+ENTER — NEW LINE · / — COMMANDS";
 let busy = false;
+let controller = null;  // aborts the reply in progress (/stop, Esc)
 
 const clock = (t) => new Date(t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -96,7 +104,7 @@ function add(role, text, meta = "") {
   el.className = "msg " + role;
   const who = document.createElement("div");
   who.className = "who";
-  who.textContent = role === "boris" ? "BORIS" : role === "error" ? "ERROR" : "ARIEL";
+  who.textContent = { boris: "BORIS", error: "ERROR", system: "// COMMAND" }[role] || "ARIEL";
   const m = document.createElement("span");
   m.className = "meta";
   m.textContent = meta ? "  " + meta : "";
@@ -122,6 +130,27 @@ async function waiting() {
   $("memory").style.color = n ? "var(--o-warn)" : "";
 }
 
+// Internet activity under Ariel's name ("SEARCHED — …"), and the sources she cited, after her reply.
+function line(reply, text) {
+  const el = document.createElement("div");
+  el.className = "who";
+  el.textContent = text;
+  reply.body.before(el);
+}
+function sources(reply, items) {
+  const box = document.createElement("div");
+  box.className = "who";
+  box.append("SOURCES — ");
+  items.filter((s) => /^https?:\/\//i.test(s.url)).forEach((s, i) => {
+    const a = document.createElement("a");
+    a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.textContent = s.title + " ↗";
+    a.style.color = "var(--o-link)";
+    box.append(...(i ? [" · ", a] : [a]));
+  });
+  reply.body.after(box);
+}
+
 // Memory activity, shown under Ariel's name: "REMEMBERED — m12 Boris …" / "RECALLED — 3 FOR "…"".
 function note(reply, data) {
   const line = document.createElement("div");
@@ -136,7 +165,7 @@ async function load() {
   const r = await fetch("/api/conversation");
   if (r.status === 401) { $("login").hidden = false; $("caption").textContent = "SIGN.IN — PASSWORD"; $("password").focus(); return; }
   $("login").hidden = true; $("chat").hidden = false;
-  $("caption").textContent = "ENTER — SEND · SHIFT+ENTER — NEW LINE";
+  $("caption").textContent = HINT;
   const { messages } = await r.json();
   waiting();
   log.replaceChildren();
@@ -147,17 +176,19 @@ async function load() {
   $("text").focus();
 }
 
-async function send(text) {
+async function send(text, deep = $("deep").checked) {
   busy = true;
+  ArielVoice.stop();
+  if (ArielVoice.enabled) { ArielVoice.unlock(); ArielVoice.begin(); }
   add("boris", text, clock(Date.now() / 1000));
   const reply = add("ariel", "");
   reply.body.classList.add("caret");
-  const deep = $("deep").checked;
   let ok = false;
+  controller = new AbortController();
   try {
     const r = await fetch("/api/chat", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, deep }),
+      body: JSON.stringify({ text, deep }), signal: controller.signal,
     });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -171,10 +202,13 @@ async function send(text) {
         const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
         const event = /^event: (.*)$/m.exec(chunk)?.[1];
         const data = JSON.parse(/^data: (.*)$/m.exec(chunk)?.[1] || "{}");
-        if (event === "delta") { reply.body.textContent += data.text; scroll(); }
+        if (event === "delta") { reply.body.textContent += data.text; ArielVoice.feed(data.text); scroll(); }
         if (event === "memory") note(reply, data);
+        if (event === "web") line(reply, (data.action === "searched" ? "SEARCHED — " : "READ — ") + data.what);
+        if (event === "sources") sources(reply, data.items);
         if (event === "done") {
           ok = data.stop_reason !== "refusal";
+          if (ok) ArielVoice.end(); else ArielVoice.stop();
           reply.meta.textContent = "  " + clock(Date.now() / 1000) + " · " + (MODEL_NAMES[data.model] || data.model)
             + (data.effort ? " · " + data.effort.toUpperCase() : "");
           if (!ok) reply.body.textContent ||= "(Ariel couldn't answer that one. Nothing was saved; try rephrasing.)";
@@ -183,8 +217,14 @@ async function send(text) {
       }
     }
   } catch (e) {
-    add("error", e.message + " — nothing was saved, try again.");
+    if (e.name === "AbortError") {
+      add("system", "Stopped. That reply wasn't saved: the conversation continues from your previous message.");
+      ok = true;  // stopped on purpose: don't put the text back in the input
+    } else {
+      add("error", e.message + " — nothing was saved, try again.");
+    }
   } finally {
+    controller = null;
     reply.body.classList.remove("caret");
     setTimeout(waiting, 8000);
     if (!ok) $("text").value ||= text;
@@ -193,18 +233,95 @@ async function send(text) {
   }
 }
 
+// Commands (commands.js). Typed: "/palette b", "/new", "/deep …", "/help" (… "//text" sends "/text").
+// A message starting with "réfléchis bien" / "think carefully" / "denk goed na" goes to the deep model.
+const MSG = (text) => add("system", text);
+const ACTIONS = {
+  help: () => MSG(ArielCommands.helpLines().join("\n") + "\n\nType // to send a message that starts with /."),
+  new: () => newConversation(),
+  deep: (arg) => {
+    if (arg) return send(arg, true);
+    $("deep").checked = true;
+    MSG("THINK.DEEP is on for your next message.");
+  },
+  stop: () => {
+    const speaking = ArielVoice.playing;
+    ArielVoice.stop();
+    if (controller) controller.abort(); else if (!speaking) MSG("Nothing to stop.");
+  },
+  silence: () => { setVoice(false); MSG("Voice off: Ariel only writes."); },
+  voice: () => { setVoice(true); MSG("Voice on: Ariel reads her replies aloud, in this browser. /silence to stop."); },
+  palette: (arg) => {
+    const p = arg.toLowerCase();
+    if (p === "reset") { orrery.reset(); return MSG("Palette back to the default: PAL." + orrery.palette().toUpperCase()); }
+    if (orrery.setPalette(p)) return MSG("Palette " + p.toUpperCase() + " in this browser.");
+    MSG("Palette now: " + orrery.palette().toUpperCase() + ". Use /palette a, b, c or reset (A strict mono · B blue · C mono + signal).");
+  },
+  memory: () => { location.href = "/memory"; },
+  status: async () => {
+    const r = await fetch("/api/status");
+    if (!r.ok) return MSG("Status unavailable (HTTP " + r.status + ").");
+    const s = await r.json();
+    MSG([`MODEL        ${MODEL_NAMES[s.chat_model] || s.chat_model}, effort chosen per message (default ${s.chat_effort.toUpperCase()})`,
+         `DEEP         ${MODEL_NAMES[s.deep_model] || s.deep_model} (THINK.DEEP, /deep, “réfléchis bien”)`,
+         `MEMORY       ${s.memories} active · ${s.proposed} awaiting approval · ${s.reviews} to review`,
+         `HOST         ${s.host} · PAL.${orrery.palette().toUpperCase()}`].join("\n"));
+  },
+};
+
+function command(text) {
+  const parsed = ArielCommands.parseTyped(text);
+  if (!parsed) return false;
+  if (!parsed.command) { MSG(`Unknown command /${parsed.name}. Type /help for the list.`); return true; }
+  if (busy && !["stop", "silence"].includes(parsed.command.name)) { MSG("Ariel is answering. /stop (or Esc) first."); return true; }
+  ACTIONS[parsed.command.name](parsed.arg);
+  return true;
+}
+
 $("chat").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("text").value.trim();
-  if (!text || busy) return;
-  $("text").value = ""; grow();
-  send(text);
+  if (!text) return;
+  if (text.startsWith("/") && !text.startsWith("//")) {
+    $("text").value = ""; grow(); hint();
+    command(text);
+    return;
+  }
+  if (busy) return;
+  $("text").value = ""; grow(); hint();
+  const message = text.startsWith("//") ? text.slice(1) : text;
+  const prefix = ArielCommands.matchPrefix(message);
+  if (prefix && prefix.arg) send(message, true);  // the whole message, words included: Ariel sees how it was asked
+  else send(message);
 });
 $("text").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("chat").requestSubmit(); }
 });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  ArielVoice.stop();
+  if (controller) controller.abort();
+});
+
+// Voice (D12): Ariel reads her replies aloud in this browser when VOICE is on.
+function setVoice(on) {
+  if (on) ArielVoice.unlock();
+  ArielVoice.setEnabled(on);
+  $("voice").textContent = on ? "VOICE.ON" : "VOICE.OFF";
+  $("voice").classList.toggle("on", on);
+}
+$("voice").addEventListener("click", () => setVoice(!ArielVoice.enabled));
+ArielVoice.onerror = (message) => MSG("Voice: " + message + " — text continues; /silence turns voice off.");
+setVoice(ArielVoice.enabled);
 function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
-$("text").addEventListener("input", grow);
+// While typing a command, the caption lists the matching ones.
+function hint() {
+  const matches = ArielCommands.suggest($("text").value);
+  $("caption").textContent = matches.length
+    ? matches.map((c) => "/" + c.name + (c.args ? " " + c.args : "") + " — " + c.help).join(" · ")
+    : HINT;
+}
+$("text").addEventListener("input", () => { grow(); hint(); });
 
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -216,11 +333,12 @@ $("login").addEventListener("submit", async (e) => {
   if (r.ok) load(); else $("caption").textContent = "SIGN.IN — WRONG PASSWORD";
 });
 
-$("new").addEventListener("click", async () => {
+async function newConversation() {
   if (busy) return;
   await fetch("/api/conversation/new", { method: "POST" });
   load();
-});
+}
+$("new").addEventListener("click", newConversation);
 
 load();
 </script>

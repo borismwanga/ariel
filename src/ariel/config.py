@@ -24,6 +24,8 @@ class Settings:
     deep_effort: str
     host_code: str = "0xM13"   # OrreryOS host code of the machine Ariel runs on (Uranus: MacBook Air M1 13")
     palette: str = "a"         # OrreryOS palette of the web pages: a, b or c (each browser can pick its own)
+    voice_id: str = "zQzu7e27FKnjFswCra71"  # ElevenLabs voice "Ariel", designed by Boris (D12)
+    tts_model: str = "eleven_v4_turbo"     # expressive and real-time (D12)
 
     @property
     def db_path(self) -> Path:
@@ -44,6 +46,8 @@ class Settings:
             deep_effort=env("ARIEL_DEEP_EFFORT", "medium"),
             host_code=env("ARIEL_HOST_CODE", "0xM13"),
             palette=env("ARIEL_PALETTE", "a").lower() if env("ARIEL_PALETTE", "a").lower() in ("a", "b", "c") else "a",
+            voice_id=env("ARIEL_VOICE_ID", "zQzu7e27FKnjFswCra71"),
+            tts_model=env("ARIEL_TTS_MODEL", "eleven_v4_turbo"),
         )
 
 

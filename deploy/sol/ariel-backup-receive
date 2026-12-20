@@ -1,7 +1,7 @@
 #!/bin/sh
 # Receives one encrypted Ariel backup on stdin and stores it. Installed on Sol as
 # /usr/local/bin/ariel-backup-receive and run ONLY as the forced command of Uranus's backup key:
-#   command="/usr/local/bin/ariel-backup-receive",restrict,from="192.168.1.48" ssh-ed25519 ... ariel-backup@uranus
+#   command="/usr/local/bin/ariel-backup-receive",restrict,from="192.168.1.46" ssh-ed25519 ... ariel-backup@uranus
 # The key can do nothing else: no shell, no forwarding, no choice of file name.
 # Backups are age-encrypted on Uranus; Sol never sees the plain database.
 set -eu

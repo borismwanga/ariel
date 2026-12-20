@@ -74,6 +74,10 @@ async def chat(settings: Settings, new: bool) -> None:
                     print(f"   · recalled {', '.join(f'm{i}' for i in item.data['recalled'])}")
                 elif item.kind == "memory":
                     print(f"   · {item.data['action']} {item.data.get('id') or item.data.get('query')}")
+                elif item.kind == "web":
+                    print(f"   · {item.data['action']} {item.data['what']}")
+                elif item.kind == "sources":
+                    print("\n   sources: " + " · ".join(s["url"] for s in item.data["items"]))
             else:
                 print(item, end="", flush=True)
 
@@ -106,6 +110,16 @@ def set_key() -> None:
     if not key.startswith("sk-ant-"):
         sys.exit("That doesn't look like an Anthropic API key (sk-ant-…). Nothing stored.")
     print(f"Stored in {write_secret(API_KEY, key)} (readable by you only).")
+
+
+SECRET_NAMES = ("elevenlabs-api-key",)
+
+
+def set_secret(name: str) -> None:
+    value = getpass.getpass(f"{name} (input hidden): ").strip()
+    if not value:
+        sys.exit("Nothing entered. Nothing stored.")
+    print(f"Stored in {write_secret(name, value)} (readable by you only).")
 
 
 def set_password() -> None:
@@ -150,6 +164,8 @@ def main() -> None:
     sub.add_parser("nightly", help="episodes, encrypted backup to Sol, consolidation (launchd runs it at 03:30)")
     sub.add_parser("backup", help="encrypted backup to Sol, now")
     sub.add_parser("set-key", help="store the Anthropic API key")
+    sub.add_parser("set-secret", help="store another secret, e.g. the ElevenLabs API key").add_argument(
+        "name", choices=SECRET_NAMES)
     sub.add_parser("set-password", help="set the web login password")
     args = parser.parse_args()
 
@@ -177,6 +193,8 @@ def main() -> None:
             sys.exit(1 if report["failures"] else 0)
     elif args.command == "set-key":
         set_key()
+    elif args.command == "set-secret":
+        set_secret(args.name)
     else:
         set_password()
 

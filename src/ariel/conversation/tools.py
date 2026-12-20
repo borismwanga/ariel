@@ -1,4 +1,4 @@
-"""Ariel's tools: recall and remember (M2), episodes (M4). Declared from a conversation's first request
+"""Ariel's tools: recall and remember (M2), episodes (M4), and web search / fetch (server-side). Declared from a conversation's first request
 and never changed mid-conversation (a changed tool list is a history edit; conversations started before
 a tool was added just lose their earlier thinking blocks, via drop_block).
 
@@ -74,6 +74,21 @@ TOOLS = [
         },
     },
 ]
+
+
+# Internet access: Anthropic runs these server-side (no code here runs them). Location is approximate on
+# purpose (country and timezone only), for local results like opening hours or weather.
+# The basic versions, not the newer dynamic-filtering ones (_20260209): measured 2026-12-20 on 4 questions
+# in EN/FR/NL, the newer search used 3-7 searches per question, had rejected inputs and no citations, and
+# gave a stale answer and a failed one; the basic search used 1 search each, cited sources, and was right
+# every time.
+SERVER_TOOLS = [
+    {"type": "web_search_20250305", "name": "web_search", "max_uses": 5,
+     "user_location": {"type": "approximate", "country": "BE", "timezone": "Europe/Brussels"}},
+    {"type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 3, "max_content_tokens": 20000,
+     "citations": {"enabled": True}},
+]
+ALL_TOOLS = TOOLS + SERVER_TOOLS  # what each request declares
 
 
 @dataclass

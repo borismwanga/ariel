@@ -44,7 +44,7 @@ class FakeClaude:
     """Plays scripted replies, one per call; records what it was sent.
 
     A script entry is a list of content blocks; a block {"type": "tool_use", ...} makes the reply stop
-    for tool use.
+    for tool use. An entry {"content": [...], "stop_reason": "pause_turn"} sets the stop reason.
     """
 
     def __init__(self, script=None, stop_reason="end_turn", fail=False):
@@ -54,7 +54,8 @@ class FakeClaude:
     async def stream(self, model, effort, system, messages, tools=None):
         self.calls.append({"model": model, "effort": effort, "system": system,
                            "messages": messages, "tools": tools})
-        content = self.script.pop(0) if self.script else [{"type": "text", "text": "Done."}]
+        entry = self.script.pop(0) if self.script else [{"type": "text", "text": "Done."}]
+        content, forced = (entry["content"], entry["stop_reason"]) if isinstance(entry, dict) else (entry, None)
         text = "".join(b.get("text", "") for b in content if b["type"] == "text")
         if text:
             yield text[:3]
@@ -64,7 +65,7 @@ class FakeClaude:
             yield text[3:]
         uses_tool = any(b["type"] == "tool_use" for b in content)
         yield Reply(content=content, text=text, model=model,
-                    stop_reason="tool_use" if uses_tool else self.stop_reason,
+                    stop_reason=forced or ("tool_use" if uses_tool else self.stop_reason),
                     usage={"input_tokens": 10, "output_tokens": 3})
 
 

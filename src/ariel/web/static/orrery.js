@@ -26,10 +26,18 @@
     if (!saved()) apply(server);
     for (const el of document.querySelectorAll("[data-host]")) el.textContent = ui.host;
   }).catch(() => {});
+  function choose(p) {
+    store(p === server ? null : p);
+    apply(p);
+  }
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-palette-button]")) return;
-    const next = ORDER[(ORDER.indexOf(root.dataset.palette) + 1) % ORDER.length];
-    store(next === server ? null : next);
-    apply(next);
+    choose(ORDER[(ORDER.indexOf(root.dataset.palette) + 1) % ORDER.length]);
   });
+  // For the /palette command (commands.js).
+  window.orrery = {
+    palette: () => root.dataset.palette,
+    setPalette: (p) => ORDER.includes(p) && (choose(p), true),
+    reset: () => choose(server),
+  };
 })();

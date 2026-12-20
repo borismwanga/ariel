@@ -13,16 +13,31 @@ across days, has opinions of her own, and knows when to stay quiet.
                        │
      ┌────────┬────────┼─────────┬──────────┬──────────┐
    Ariel   Miranda   Oberon     Puck      Umbriel    Cordelia
-  herself   memory   reasoning  initiative attention  voice (V2)
+  herself   memory   reasoning  initiative attention  voice
                      router     & nudges   & silence
 ```
 
-> **Status:** M4 is live at `https://ariel.sol.lan`. Ariel talks, remembers, learns by herself, keeps a
-> dated diary of your conversations, tidies her memory each night, and is backed up, encrypted, to Sol.
-> Everything she knows is visible and editable at `/memory`. Next: M5, the two-week trial against V0's
-> "done when".
+> **Status: V0 is complete and live** at `https://ariel.sol.lan` (Uranus, `192.168.1.46`).
+> - Ariel talks, remembers, learns by herself, keeps a dated diary of our conversations, tidies her
+>   memory each night, and is backed up, encrypted, to Sol.
+> - She can search the web, and she speaks with her own voice.
+> - Everything she knows is visible and editable at `/memory`.
+>
+> **Now:** M5, the two-week trial against V0's "done when", while voice grows.
+>
 > Component moons are *proposed*: each one becomes a real moon only when it becomes a separate service
 > ([naming](docs/naming.md)).
+
+## What she can do
+
+| | |
+|---|---|
+| **Talk** | French, Dutch and English, mixed as I do. One consistent character ([persona/ariel.md](persona/ariel.md)). Claude Sonnet 5.5, with Opus 5.5 on request (D8), and effort chosen per message by a local classifier (D9). |
+| **Remember** | Learns from what I say, asks before keeping anything sensitive, keeps changes as history, never invents a shared past (M2–M3). |
+| **Keep a diary** | Each quiet conversation becomes a dated entry; "what did we talk about yesterday?" works (M4). |
+| **Look things up** | Web search and page reading, with sources shown under her reply (D11). |
+| **Speak** | Her own designed voice, sentence by sentence as she writes (D12). |
+| **Look after herself** | Nightly: diary catch-up, encrypted backup to Sol, memory consolidation; push alert on failure (D10). |
 
 ## Documents
 
@@ -41,17 +56,24 @@ across days, has opinions of her own, and knows when to stay quiet.
 
 ```
 src/ariel/
-  conversation/   the turn loop, what Ariel sees on each turn, her tools (recall, remember)
-  memory/         Miranda: conversations, memories, hybrid search, local embeddings
+  conversation/   the turn loop, what Ariel sees on each turn, her tools
+                  (recall, remember, episodes; web search and fetch run server-side)
+  memory/         Miranda: conversations, memories, hybrid search, local embeddings,
+                  reflection, diary (episodes), nightly consolidation
   router/         Oberon: Claude calls, effort classifier
-  web/            chat UI and memory inspector (OrreryOS look), login, streaming API
-bench/            embeddings.py, effort.py, taste.py, taste_local.py: every model choice, measured
-tests/            uv run pytest -q
+  web/            the pages and their API: chat, /memory, /voice (OrreryOS look)
+    static/       commands.js (typed and spoken commands), speech.js and voice.js (her voice),
+                  orb.js (particle ring), orrery.js and orrery.css (palettes)
+  voice.py        text to speech (ElevenLabs)
+  nightly.py      the 03:30 job: diary, encrypted backup to Sol, consolidation
+bench/            every model choice, measured: embeddings, effort, taste tests, voice/ (tts, stt)
+deploy/           uranus/ (service, nightly job, setup, restore) · sol/ (backup receiver)
+tests/            uv run pytest -q   ·   node --test "tests/*.test.mjs"
 ```
 
 ## Interface
 
-Ariel's pages (`/` chat, `/memory` inspector) wear the [OrreryOS](https://github.com/borismwanga/orreryos) look:
+Ariel's pages (`/` chat, `/memory` inspector, `/voice` ring) wear the [OrreryOS](https://github.com/borismwanga/orreryos) look:
 JetBrains Mono, the panel grammar (`// ARIEL.0xM13 — M4`), and the design tokens of all three palettes
 (`static/orrery.css`, a copy of OrreryOS's generated `design-system/dist/tokens.css`).
 
@@ -59,10 +81,40 @@ JetBrains Mono, the panel grammar (`// ARIEL.0xM13 — M4`), and the design toke
 |---|---|---|
 | `ARIEL_HOST_CODE` | `0xM13` | OrreryOS host code of the machine Ariel runs on, shown in the headers (Uranus: MacBook Air M1 13") |
 | `ARIEL_PALETTE` | `a` | Default palette: `a` strict mono · `b` blue · `c` mono + signal |
+| `ARIEL_VOICE_ID` | `zQzu7e27FKnjFswCra71` | Her ElevenLabs voice ("Ariel", designed by me) |
+| `ARIEL_TTS_MODEL` | `eleven_v4_turbo` | ElevenLabs model for her voice |
 
 The **PAL** button cycles the palette for that browser only (kept in local storage); picking the server's
 palette again drops the override. Both values come from the public `GET /api/ui`, so the sign-in page is
 styled too. Installed on an iPhone home screen, Ariel uses `static/apple-touch-icon.png`.
+
+## Voice
+
+Ariel speaks with her own ElevenLabs voice (D12).
+- **In the chat:** **VOICE.ON** (or `/voice`) makes her read her replies aloud as she writes them. It's off
+  by default and remembered per browser. `/silence` turns it off; Esc stops her mid-sentence.
+- **RING** opens `/voice`, the particle ring. Following the OrreryOS rule that only data moves, it is still
+  at rest, drifts along its orbit while she thinks, and is moved by her real voice while she speaks.
+- **Hearing me** is next: ElevenLabs Scribe, which won the listening test on my own recording (D12).
+- The free ElevenLabs plan is for testing; daily voice use needs a paid plan.
+
+## Commands
+
+Type them in the chat or on the voice page. Typing `/` shows the matching ones. The spoken forms work
+once Ariel can hear.
+
+| Typed | Said | Does |
+|---|---|---|
+| `/help` | | lists the commands |
+| `/new` | "nouvelle conversation" · "new conversation" · "nieuw gesprek" | starts a new conversation |
+| `/deep [message]` | "réfléchis bien …" · "think carefully …" · "denk goed na …" | the deep model (Opus) for one message. The phrases work typed too. |
+| `/stop` or **Esc** | "stop" · "arrête" · "hou op" | stops the reply in progress (not saved) |
+| `/silence` · `/voice` | "silence" · "tais-toi" · "stil" / "parle" · "speak" | her voice off and on |
+| `/palette a\|b\|c\|reset` | | colours in this browser |
+| `/memory` | | opens the memory page |
+| `/status` | | model, effort, memory counts, host, palette |
+
+Spoken commands count only as the whole utterance. `//text` sends a message that starts with `/`.
 
 ## Principles
 

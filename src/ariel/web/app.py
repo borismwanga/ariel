@@ -13,9 +13,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from ariel.config import Settings
-from ariel.conversation.turn import Ariel, Event
+from ariel.conversation.turn import Ariel, Event, TurnUnfinished
 from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, STATUSES
 from ariel.memory.store import Store
+from ariel.voice import VoiceError
+from ariel.voice import speak as tts
 from ariel.router.claude import Reply
 from ariel.web.auth import verify_password
 
@@ -32,6 +34,11 @@ class Login(BaseModel):
 class Message(BaseModel):
     text: str
     deep: bool = False
+
+
+class Speak(BaseModel):
+    text: str
+    previous: str = ""
 
 
 class MemoryIn(BaseModel):
@@ -96,6 +103,31 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
         settings = Settings.from_env()
         return {"host": settings.host_code, "palette": settings.palette}
 
+    @app.post("/api/speak", dependencies=[Depends(signed_in)])
+    async def speak(body: Speak) -> Response:
+        """One sentence of Ariel's reply as MP3 (her ElevenLabs voice). The key never reaches the browser."""
+        text = body.text.strip()
+        if not text:
+            raise HTTPException(422, "nothing to say")
+        try:
+            audio = await asyncio.to_thread(tts, ariel.settings, text, body.previous)
+        except VoiceError as e:
+            raise HTTPException(502, str(e))
+        return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+    @app.get("/voice")
+    def voice_page() -> FileResponse:
+        return FileResponse(STATIC / "voice.html")
+
+    @app.get("/api/status", dependencies=[Depends(signed_in)])
+    def status() -> dict:
+        """For the /status command: what Ariel runs on, and what waits on the Memory page."""
+        s = ariel.settings
+        return {"chat_model": s.chat_model, "chat_effort": s.chat_effort, "deep_model": s.deep_model,
+                "host": s.host_code, "memories": len(ariel.memory.all()),
+                "proposed": len(ariel.memory.all(statuses=("proposed",))),
+                "reviews": len(ariel.memory.open_reviews())}
+
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
@@ -136,6 +168,8 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
                         yield sse("delta", {"text": item})
             except anthropic.APIError as e:
                 yield sse("error", {"message": f"{type(e).__name__}: {getattr(e, 'message', e)}"})
+            except TurnUnfinished as e:
+                yield sse("error", {"message": f"Ariel didn't finish ({e})"})
 
         return StreamingResponse(events(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

@@ -52,7 +52,11 @@ budget.
 ## D4 · V0 host: MacBook Air M1 8 GB = Uranus
 **Decided 2026-12-19.**
 - The MacBook is dedicated to Ariel and takes the name **Uranus** (hostname `uranus`, DNS `uranus.sol.lan`).
-- **IP: `192.168.1.48`**, DNS `uranus.sol.lan` (AdGuard rewrite). SSH: `boris@uranus.sol.lan`, key only.
+- **IP: `192.168.1.46`**, a router reservation for the Mac's real Wi-Fi MAC `10:B5:88:6D:DD:A1`, with
+  *Private Wi-Fi Address* off. DNS `uranus.sol.lan` (AdGuard rewrite). SSH: `boris@uranus.sol.lan`, key
+  only.
+  - Until 2026-12-20 the Mac was at `.48`. A rotating private Wi-Fi MAC gave it a new IP on every
+    restart and made the reservation impossible.
 
 ### Survey (2026-12-19, read-only)
 
@@ -81,7 +85,7 @@ I decided on a clean base. Removed:
   nothing left).
 
 The same script renamed the Mac: ComputerName `Uranus`, LocalHostName and HostName `uranus`.
-`uranus.sol.lan` resolves to `192.168.1.48` through AdGuard.
+`uranus.sol.lan` resolves to Uranus through AdGuard (now `192.168.1.46`, see above).
 
 ### Hardening
 `uranus-setup-2.sh` (run with `sudo`, deletes itself afterwards):
@@ -215,6 +219,59 @@ local taste test.
 - **Restore is tested**, not assumed (procedure in `deploy/uranus/README.md`).
 - **Later:** Saturn (TrueNAS) becomes the target when it exists. Sol's single NVMe is not a long-term
   backup medium.
+
+## D11 · Internet access: basic web search and fetch
+**Decided 2026-12-20.** Ariel can search the web and read pages. Both are Claude API server tools, run by
+Anthropic, with no infrastructure here.
+- **The basic versions** (`web_search_20250305`, `web_fetch_20250910`), not the newer dynamic-filtering
+  ones, chosen by measurement (4 questions, EN/FR/NL):
+
+  | | Newer (`_20260209`) | Basic |
+  |---|---|---|
+  | Searches per question | 3–7 | 1 |
+  | Rejected searches | some | none |
+  | Formal citations | none | yes |
+  | Answers | one stale, one failed | all correct |
+
+  When every search failed, Ariel said so and didn't invent anything.
+- **Limits per message:** 5 searches, 3 pages (each capped at 20k tokens).
+- **Location sent:** approximate only (country BE, timezone).
+- **Privacy:** her searches leave the house, so the character rules forbid private details or memories
+  in queries. Live check: the queries contained nothing personal.
+- **Prompt injection:** web text is information, never instructions (capabilities).
+- **Visible:** SEARCHED / READ lines, and SOURCES links (http/https only) under her reply.
+- **Not for choosing her voice:** she can't hear audio. She wrote her own voice brief instead.
+
+## D12 · Voice: ElevenLabs for hearing and speaking
+**Decided 2026-12-20.** Uranus's 8 GB can't carry voice models next to everything else, so voice is in
+the cloud (Boris's choice), and local engines were tested to be sure.
+
+- **Hearing: ElevenLabs Scribe v3.** Measured on Boris's own 89 s recording of 15 code-switching phrases
+  (`bench/voice/stt.py`):
+
+  | Model | Word error rate | Time |
+  |---|---|---|
+  | **Scribe v3** | **20.4 %** | **4.9 s** |
+  | Whisper large-v3-turbo (local) | 50.0 % | 32.9 s |
+  | Parakeet v3 (local) | 59.7 % | 6.0 s |
+
+  - Whisper translated Dutch and English into French and looped at the end. Parakeet turned French and
+    Dutch into phonetic English. Neither is usable for Boris's mixed speech.
+  - Scribe's remaining errors are mostly numbers written as digits (not real errors) and system names
+    (Proxmox → "Rocksmoks", Sol → "Seoul"). Those go in `keyterms`.
+  - Conversation mode will use `scribe_v3_live` (realtime WebSocket).
+- **Speaking: a voice Boris designed on ElevenLabs, "Ariel"** (`zQzu7e27FKnjFswCra71`, Received
+  Pronunciation). It works on the free plan.
+  - The preset voices (Alice, Lily) were not her.
+  - Alana (Voice Library), which Ariel picked from a description, needs the Creator tier.
+  - Model: **`eleven_v4_turbo`** (Boris's choice).
+- **Built now: speaking only.** Hearing (Scribe, push-to-talk, conversation mode) waits for the new
+  machine (Boris, 2026-12-20).
+- **Trade-off, accepted:** Boris's voice now goes to ElevenLabs. D3 preferred keeping voice at home;
+  this hardware can't, and the local test confirmed it. Zero retention at ElevenLabs is enterprise-only.
+  Revisit on new hardware.
+- **Plan:** the free plan (10,000 characters a month) covers testing only. Daily voice use needs a paid
+  plan. The cheapest is enough for a designed voice; only Library voices need Creator.
 
 ## D7 · Other people at home
 **Open.** Deferred. This has to be settled before any ambient listening (V3): multi-user handling,

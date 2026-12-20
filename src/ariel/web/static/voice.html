@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ariel · Voice</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/orrery.css">
+<script src="/static/orrery.js"></script>
+<script src="/static/commands.js"></script>
+<script src="/static/speech.js"></script>
+<script src="/static/voice.js"></script>
+<script src="/static/orb.js"></script>
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--o-bg); color: var(--o-text); font: 14px/1.6 var(--o-font-mono);
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  }
+  .wrap { max-width: 760px; width: 100%; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 12px; padding-top: 16px; color: var(--o-header); }
+  header h1 { font-size: inherit; font-weight: 400; margin: 0; flex: 1; letter-spacing: .02em; }
+  a, button { font: inherit; color: var(--o-key); }
+  button { background: none; border: 1px solid var(--o-line); padding: 2px 8px; cursor: pointer; text-transform: uppercase; }
+  button:hover { background: var(--o-hover); color: var(--o-bright); }
+  :focus-visible { outline: 1px solid var(--o-accent); outline-offset: 2px; }
+  .rule { border-top: 1px solid var(--o-line); margin: 8px 0; }
+  main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  canvas { flex: 1; width: 100%; min-height: 220px; display: block; }
+  .said { color: var(--o-header); font-size: 12px; min-height: 1.6em; }
+  .reply { color: var(--o-text); white-space: pre-wrap; overflow-y: auto; max-height: 30vh; min-height: 1.6em; }
+  .reply.error { color: var(--o-danger); }
+  form { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; }
+  .prompt { color: var(--o-accent); padding-top: 4px; }
+  textarea { flex: 1; font: inherit; color: var(--o-bright); background: var(--o-surface); border: 1px solid var(--o-line);
+             padding: 4px 8px; resize: none; }
+  .caption { color: var(--o-muted); font-size: 12px; margin: 6px 0 12px; }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>// ARIEL.<span data-host>0xM13</span> — <span id="state">IDLE</span></h1>
+  <a href="/">← CHAT</a>
+  <button type="button" data-palette-button>PAL.A</button>
+</header>
+<div class="wrap"><div class="rule"></div></div>
+<main class="wrap">
+  <canvas id="orb" aria-hidden="true"></canvas>
+  <div class="said" id="said" aria-live="polite"></div>
+  <div class="reply" id="reply" aria-live="polite"></div>
+  <form id="form">
+    <span class="prompt" aria-hidden="true">▸</span>
+    <textarea id="text" rows="1" placeholder="Talk to Ariel (she answers aloud)" aria-label="Message"></textarea>
+    <button type="submit">SEND</button>
+  </form>
+  <div class="caption" id="caption">ENTER — SEND · ESC — STOP · /silence · /voice · /new · /help</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const voice = ArielVoice;
+voice.enabled = true;                       // this page always speaks, unless /silence (not saved)
+const orb = new ArielOrb($("orb"), (n) => voice.levels(n));
+let controller = null, busy = false;
+
+// state shown in the header (and by the ring): IDLE · THINKING · SPEAKING
+function state(s) {
+  orb.set(s);
+  $("state").textContent = s.toUpperCase();
+}
+voice.onstate = (s) => state(s === "speaking" ? "speaking" : busy ? "thinking" : "idle");
+voice.onerror = (m) => { $("reply").classList.add("error"); $("reply").textContent += "\n[voice: " + m + "]"; };
+
+async function send(text, deep = false) {
+  voice.stop(); voice.unlock(); voice.begin();
+  busy = true; state("thinking");
+  $("said").textContent = "BORIS — " + text;
+  $("reply").textContent = ""; $("reply").classList.remove("error");
+  controller = new AbortController();
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+                                         body: JSON.stringify({ text, deep }), signal: controller.signal });
+    if (r.status === 401) { location.href = "/"; return; }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        const event = /^event: (.*)$/m.exec(chunk)?.[1];
+        const data = JSON.parse(/^data: (.*)$/m.exec(chunk)?.[1] || "{}");
+        if (event === "delta") { $("reply").textContent += data.text; voice.feed(data.text); }
+        if (event === "done") data.stop_reason === "refusal" ? voice.stop() : voice.end();
+        if (event === "error") throw new Error(data.message);
+      }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") { $("reply").classList.add("error"); $("reply").textContent += "\n" + e.message; }
+    voice.stop();
+  } finally {
+    busy = false; controller = null;
+    if (!voice.playing) state("idle");
+  }
+}
+
+function stop() { voice.stop(); if (controller) controller.abort(); state("idle"); }
+const MSG = (t) => { $("reply").classList.remove("error"); $("reply").textContent = t; };
+const ACTIONS = {
+  help: () => MSG(ArielCommands.helpLines().join("\n")),
+  new: async () => { await fetch("/api/conversation/new", { method: "POST" }); MSG("New conversation."); },
+  deep: (arg) => (arg ? send(arg, true) : MSG("/deep needs a message here.")),
+  stop,
+  silence: () => { voice.enabled = false; voice.stop(); MSG("Silence: she writes only, until /voice."); },
+  voice: () => { voice.enabled = true; voice.unlock(); MSG("Voice on."); },
+  palette: (arg) => (orrery.setPalette(arg.toLowerCase()) || arg === "reset" && orrery.reset(),
+                     MSG("PAL." + orrery.palette().toUpperCase())),
+  memory: () => { location.href = "/memory"; },
+  status: () => { location.href = "/"; },
+};
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").value = "";
+  const cmd = ArielCommands.parseTyped(text);
+  if (cmd) return cmd.command ? ACTIONS[cmd.command.name](cmd.arg) : MSG("Unknown command. /help");
+  if (busy) return;
+  const message = text.startsWith("//") ? text.slice(1) : text;
+  const prefix = ArielCommands.matchPrefix(message);
+  send(message, Boolean(prefix && prefix.arg));
+});
+$("text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") stop(); });
+state("idle");
+$("text").focus();
+</script>
+</body>
+</html>

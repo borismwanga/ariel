@@ -1,5 +1,5 @@
 """Runs one turn: classify effort → recall → Boris's message and a system note → Ariel's reply, with tool
-rounds (recall / remember) as needed. The turn is stored only when complete; then reflection runs in the
+rounds (recall / remember / episodes, and server-side web search / fetch) as needed. The turn is stored only when complete; then reflection runs in the
 background (M3) and never delays the reply.
 
 Storing the whole turn at once keeps the history valid: a system note must be followed by an assistant
@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from ariel.config import Settings
 from ariel.conversation.context import ids_in, system_blocks, turn_note
-from ariel.conversation.tools import TOOLS, run_tool
+from ariel.conversation.tools import ALL_TOOLS, run_tool
 from ariel.memory.memories import AUTO_DISTANCE, Memory
 from ariel.memory.reflection import Reflector
 from ariel.memory.store import Store, text_of
@@ -25,13 +25,17 @@ from ariel.router.effort import LEVELS, EffortClassifier
 
 log = logging.getLogger(__name__)
 
-MAX_TOOL_ROUNDS = 4
+MAX_ROUNDS = 6  # tool rounds plus resumed server-side turns (pause_turn)
 BOOKKEEPING = ("model", "usage")  # stored with a message, never sent back to the API
+
+
+class TurnUnfinished(RuntimeError):
+    """The turn hit MAX_ROUNDS mid-tool. Not stored: a dangling tool call would break the next turn."""
 
 
 @dataclass
 class Event:
-    kind: str  # "turn" (effort chosen, memories recalled) or "memory" (recalled / remembered)
+    kind: str  # "turn" (effort, recall), "memory" (recalled / remembered), "web" (searched / read), "sources"
     data: dict
 
 
@@ -80,12 +84,12 @@ class Ariel:
         yield Event("turn", {"effort": level, "reason": reason, "model": model,
                              "recalled": [m["id"] for m in recalled]})
 
-        reply = None
-        for _ in range(MAX_TOOL_ROUNDS):
+        reply, sources = None, {}
+        for _ in range(MAX_ROUNDS):
             if reply is not None and reply.text:
                 yield "\n\n"
             async for item in self.claude.stream(model, s.chat_effort, system,
-                                                 api_view(history + new), TOOLS):
+                                                 api_view(history + new), ALL_TOOLS):
                 if isinstance(item, Reply):
                     reply = item
                 else:
@@ -96,6 +100,11 @@ class Ariel:
                 return
             new.append({"role": "assistant", "content": reply.content,
                         "model": reply.model, "usage": reply.usage})
+            for activity in web_activity(reply.content):
+                yield Event("web", activity)
+            sources |= cited(reply.content)
+            if reply.stop_reason == "pause_turn":
+                continue  # a long server-side search paused: send the same turn again, it resumes
             tool_uses = [b for b in reply.content if b.get("type") == "tool_use"]
             if reply.stop_reason != "tool_use" or not tool_uses:
                 break
@@ -108,7 +117,11 @@ class Ariel:
                 if outcome.event:
                     yield Event("memory", outcome.event)
             new.append({"role": "user", "content": results})
+        else:
+            raise TurnUnfinished(f"stopped after {MAX_ROUNDS} rounds without a final answer")
 
+        if sources:
+            yield Event("sources", {"items": [{"url": u, "title": t} for u, t in sources.items()]})
         self.store.append_turn(conversation_id, new)
         if self.reflector and reason != "short":
             said = "\n\n".join(t for m in new if m["role"] == "assistant" and (t := text_of(m["content"])))
@@ -122,6 +135,25 @@ def current_effort(history: list[dict], default: str) -> str:
         if m["role"] == "system" and "output_config" in m:
             return m["output_config"]["effort"]
     return default
+
+
+def web_activity(content: list[dict]) -> list[dict]:
+    """What Ariel did on the internet in this reply: searches and pages read (server-side tool calls)."""
+    out = []
+    for b in content:
+        if b.get("type") == "server_tool_use" and isinstance(b.get("input"), dict):
+            args = b["input"].get("params", b["input"])  # some calls wrap their input in "params"
+            what = str(args.get("query") or args.get("url") or "") if isinstance(args, dict) else ""
+            if what and b.get("name") in ("web_search", "web_fetch"):
+                out.append({"action": "searched" if b["name"] == "web_search" else "read", "what": what})
+    return out
+
+
+def cited(content: list[dict]) -> dict[str, str]:
+    """Sources cited in the reply's text: {url: title}."""
+    return {c["url"]: c.get("title") or c["url"] for b in content if b.get("type") == "text"
+            for c in b.get("citations") or []
+            if isinstance(c, dict) and str(c.get("url", "")).startswith(("https://", "http://"))}
 
 
 def api_view(messages: list[dict]) -> list[dict]:
