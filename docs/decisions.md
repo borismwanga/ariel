@@ -265,8 +265,10 @@ the cloud (Boris's choice), and local engines were tested to be sure.
   - The preset voices (Alice, Lily) were not her.
   - Alana (Voice Library), which Ariel picked from a description, needs the Creator tier.
   - Model: **`eleven_v4_turbo`** (Boris's choice).
-- **Built now: speaking only.** Hearing (Scribe, push-to-talk, conversation mode) waits for the new
-  machine (Boris, 2026-12-20).
+- **Built 2026-12-20: speaking, then push-to-talk hearing** (Scribe runs in the cloud, so it doesn't
+  need new hardware). Keyterms for the system's names: on the same recording, every name came out right
+  and the word error rate went to 19.4 %.
+- **Conversation mode** (`scribe_v3_live`, hands-free) comes later.
 - **Trade-off, accepted:** Boris's voice now goes to ElevenLabs. D3 preferred keeping voice at home;
   this hardware can't, and the local test confirmed it. Zero retention at ElevenLabs is enterprise-only.
   Revisit on new hardware.

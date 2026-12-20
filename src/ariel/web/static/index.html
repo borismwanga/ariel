@@ -15,6 +15,7 @@
 <script src="/static/commands.js"></script>
 <script src="/static/speech.js"></script>
 <script src="/static/voice.js"></script>
+<script src="/static/ears.js"></script>
 <style>
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Bold.ttf); font-weight: 700; }
@@ -80,6 +81,7 @@
   <form id="chat" hidden>
     <span class="prompt" aria-hidden="true">▸</span>
     <textarea id="text" rows="1" placeholder="Talk to Ariel" autocomplete="off" aria-label="Message"></textarea>
+    <button type="button" id="talk" title="Hold to talk (needs https://ariel.sol.lan)" style="touch-action:none">TALK</button>
     <button type="submit">SEND</button>
   </form>
   <form id="login" hidden>
@@ -311,6 +313,46 @@ function setVoice(on) {
   $("voice").classList.toggle("on", on);
 }
 $("voice").addEventListener("click", () => setVoice(!ArielVoice.enabled));
+
+// Push-to-talk (Scribe): hold TALK, speak, release. Spoken commands run; anything else is sent.
+let holding = false;
+async function talkStart() {
+  if (holding) return;
+  holding = true;
+  ArielVoice.stop();
+  if (controller) controller.abort();       // talking over her interrupts the reply
+  ArielVoice.unlock();
+  try {
+    await ArielEars.start(ArielVoice.ctx);
+    if (!holding) return ArielEars.cancel();
+    $("talk").textContent = "LISTENING"; $("talk").classList.add("on");
+  } catch (e) {
+    holding = false;
+    MSG(e.name === "NotAllowedError" ? "Microphone blocked: allow it for this site, then try again." : e.message);
+  }
+}
+async function talkEnd() {
+  if (!holding) return;
+  holding = false;
+  if (!ArielEars.listening) return;
+  $("talk").textContent = "…"; $("talk").classList.remove("on");
+  try {
+    const heard = await ArielEars.stop();
+    if (!heard) return;
+    if (!heard.text) return MSG("I didn't catch that.");
+    const spoken = ArielCommands.matchSpoken(heard.text);
+    if (spoken && spoken.command.name !== "deep") { MSG("Heard: “" + heard.text + "”"); return ACTIONS[spoken.command.name](""); }
+    while (busy) await new Promise((r) => setTimeout(r, 50));  // the aborted reply finishes cleaning up
+    send(heard.text, Boolean(spoken && spoken.arg));
+  } catch (e) { MSG("Hearing: " + e.message); }
+  finally { $("talk").textContent = "TALK"; }
+}
+ArielEars.onlimit = talkEnd;
+$("talk").addEventListener("pointerdown", (e) => { e.preventDefault(); $("talk").setPointerCapture(e.pointerId); talkStart(); });
+for (const ev of ["pointerup", "pointercancel"]) $("talk").addEventListener(ev, talkEnd);
+$("talk").addEventListener("contextmenu", (e) => e.preventDefault());
+if (!ArielEars.supported) $("talk").title = isSecureContext ? "This browser can't record audio."
+  : "Talking needs https: open https://ariel.sol.lan";
 ArielVoice.onerror = (message) => MSG("Voice: " + message + " — text continues; /silence turns voice off.");
 setVoice(ArielVoice.enabled);
 function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }

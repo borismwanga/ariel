@@ -13,6 +13,7 @@
 <script src="/static/commands.js"></script>
 <script src="/static/speech.js"></script>
 <script src="/static/voice.js"></script>
+<script src="/static/ears.js"></script>
 <script src="/static/orb.js"></script>
 <style>
   @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
@@ -32,7 +33,8 @@
   :focus-visible { outline: 1px solid var(--o-accent); outline-offset: 2px; }
   .rule { border-top: 1px solid var(--o-line); margin: 8px 0; }
   main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  canvas { flex: 1; width: 100%; min-height: 220px; display: block; }
+  canvas { flex: 1; width: 100%; min-height: 220px; display: block; touch-action: none; cursor: pointer;
+           -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .said { color: var(--o-header); font-size: 12px; min-height: 1.6em; }
   .reply { color: var(--o-text); white-space: pre-wrap; overflow-y: auto; max-height: 30vh; min-height: 1.6em; }
   .reply.error { color: var(--o-danger); }
@@ -51,7 +53,7 @@
 </header>
 <div class="wrap"><div class="rule"></div></div>
 <main class="wrap">
-  <canvas id="orb" aria-hidden="true"></canvas>
+  <canvas id="orb" role="button" tabindex="0" aria-label="Hold to talk to Ariel"></canvas>
   <div class="said" id="said" aria-live="polite"></div>
   <div class="reply" id="reply" aria-live="polite"></div>
   <form id="form">
@@ -59,21 +61,24 @@
     <textarea id="text" rows="1" placeholder="Talk to Ariel (she answers aloud)" aria-label="Message"></textarea>
     <button type="submit">SEND</button>
   </form>
-  <div class="caption" id="caption">ENTER — SEND · ESC — STOP · /silence · /voice · /new · /help</div>
+  <div class="caption" id="caption">HOLD THE RING OR SPACE — TALK · ENTER — SEND · ESC — STOP · /help</div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const voice = ArielVoice;
+const voice = ArielVoice, ears = ArielEars;
 voice.enabled = true;                       // this page always speaks, unless /silence (not saved)
-const orb = new ArielOrb($("orb"), (n) => voice.levels(n));
+const orb = new ArielOrb($("orb"), (n) => ears.levels(n) || voice.levels(n));
 let controller = null, busy = false;
 
-// state shown in the header (and by the ring): IDLE · THINKING · SPEAKING
+// state shown in the header (and by the ring): IDLE · LISTENING · THINKING · SPEAKING
 function state(s) {
   orb.set(s);
   $("state").textContent = s.toUpperCase();
 }
-voice.onstate = (s) => state(s === "speaking" ? "speaking" : busy ? "thinking" : "idle");
+voice.onstate = (s) => {
+  if (ears.listening) return;  // the ring belongs to Boris while he talks
+  state(s === "speaking" ? "speaking" : busy ? "thinking" : "idle");
+};
 voice.onerror = (m) => { $("reply").classList.add("error"); $("reply").textContent += "\n[voice: " + m + "]"; };
 
 async function send(text, deep = false) {
@@ -142,7 +147,60 @@ $("form").addEventListener("submit", (e) => {
 $("text").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") stop(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { ears.cancel(); stop(); } });
+
+// Push-to-talk: hold the ring (touch or mouse) or Space. Pressing while she speaks or thinks interrupts her.
+let holding = false;
+async function talkStart() {
+  if (holding) return;
+  holding = true;
+  stop();                                   // barge-in: her voice and any reply in progress stop
+  voice.unlock();
+  try {
+    await ears.start(voice.ctx);
+    if (!holding) { ears.cancel(); return; } // released before the microphone was ready
+    state("listening");
+    $("said").textContent = "BORIS — …";
+  } catch (e) {
+    holding = false;
+    MSG(e.name === "NotAllowedError" ? "Microphone blocked: allow it for this site, then try again." : e.message);
+    state("idle");
+  }
+}
+async function talkEnd() {
+  if (!holding) return;
+  holding = false;
+  if (!ears.listening) return;
+  state("thinking");
+  try {
+    const heard = await ears.stop();
+    if (!heard) { $("said").textContent = ""; return state("idle"); }   // a tap, not speech
+    if (!heard.text) { MSG("I didn't catch that."); return state("idle"); }
+    heard_(heard.text);
+  } catch (e) { MSG("Hearing: " + e.message); state("idle"); }
+}
+// What was heard: a spoken command ("stop", "nouvelle conversation"…) runs; anything else is a message.
+function heard_(text) {
+  const spoken = ArielCommands.matchSpoken(text);
+  if (spoken && spoken.command.name !== "deep") {
+    $("said").textContent = "BORIS — " + text + "  · COMMAND";
+    ACTIONS[spoken.command.name]("");
+    return state("idle");
+  }
+  send(text, Boolean(spoken && spoken.arg));
+}
+ears.onlimit = talkEnd;
+$("orb").addEventListener("pointerdown", (e) => { e.preventDefault(); $("orb").setPointerCapture(e.pointerId); talkStart(); });
+for (const ev of ["pointerup", "pointercancel"]) $("orb").addEventListener(ev, talkEnd);
+$("orb").addEventListener("contextmenu", (e) => e.preventDefault());
+const typing = () => document.activeElement === $("text");
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !e.repeat && !typing()) { e.preventDefault(); talkStart(); }
+});
+document.addEventListener("keyup", (e) => { if (e.code === "Space" && !typing()) { e.preventDefault(); talkEnd(); } });
+if (!ears.supported) $("caption").textContent = isSecureContext
+  ? "THIS BROWSER CAN'T RECORD · ENTER — SEND · /help"
+  : "TALKING NEEDS HTTPS: OPEN https://ariel.sol.lan/voice · ENTER — SEND";
 state("idle");
 $("text").focus();
 </script>

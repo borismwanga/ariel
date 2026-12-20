@@ -36,7 +36,7 @@ across days, has opinions of her own, and knows when to stay quiet.
 | **Remember** | Learns from what I say, asks before keeping anything sensitive, keeps changes as history, never invents a shared past (M2–M3). |
 | **Keep a diary** | Each quiet conversation becomes a dated entry; "what did we talk about yesterday?" works (M4). |
 | **Look things up** | Web search and page reading, with sources shown under her reply (D11). |
-| **Speak** | Her own designed voice, sentence by sentence as she writes (D12). |
+| **Speak and listen** | Her own designed voice, sentence by sentence as she writes; push-to-talk in any mix of FR/NL/EN (D12). |
 | **Look after herself** | Nightly: diary catch-up, encrypted backup to Sol, memory consolidation; push alert on failure (D10). |
 
 ## Documents
@@ -63,8 +63,8 @@ src/ariel/
   router/         Oberon: Claude calls, effort classifier
   web/            the pages and their API: chat, /memory, /voice (OrreryOS look)
     static/       commands.js (typed and spoken commands), speech.js and voice.js (her voice),
-                  orb.js (particle ring), orrery.js and orrery.css (palettes)
-  voice.py        text to speech (ElevenLabs)
+                  ears.js (push-to-talk), orb.js (particle ring), orrery.js and orrery.css (palettes)
+  voice.py        speaking and hearing (ElevenLabs: her voice, Scribe)
   nightly.py      the 03:30 job: diary, encrypted backup to Sol, consolidation
 bench/            every model choice, measured: embeddings, effort, taste tests, voice/ (tts, stt)
 deploy/           uranus/ (service, nightly job, setup, restore) · sol/ (backup receiver)
@@ -95,13 +95,20 @@ Ariel speaks with her own ElevenLabs voice (D12).
   by default and remembered per browser. `/silence` turns it off; Esc stops her mid-sentence.
 - **RING** opens `/voice`, the particle ring. Following the OrreryOS rule that only data moves, it is still
   at rest, drifts along its orbit while she thinks, and is moved by her real voice while she speaks.
-- **Hearing me** is next: ElevenLabs Scribe, which won the listening test on my own recording (D12).
+- **Talking to her: push-to-talk.** Hold the ring or Space on `/voice`, or hold **TALK** in the chat;
+  speak; release.
+  - ElevenLabs Scribe transcribes any mix of languages. It won the listening test on my own recording,
+    and the system's names are given as keyterms, so "Proxmox" is no longer "Rocksmoks" (D12).
+  - Talking while she speaks interrupts her.
+  - The microphone is only on while held. It needs `https://ariel.sol.lan`: browsers refuse it on plain
+    http.
+- **Conversation mode** (hands-free, realtime) comes later.
 - The free ElevenLabs plan is for testing; daily voice use needs a paid plan.
 
 ## Commands
 
-Type them in the chat or on the voice page. Typing `/` shows the matching ones. The spoken forms work
-once Ariel can hear.
+Type them in the chat or on the voice page, or **say** them with push-to-talk. Typing `/` shows the
+matching ones.
 
 | Typed | Said | Does |
 |---|---|---|

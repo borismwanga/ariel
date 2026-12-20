@@ -16,7 +16,8 @@ from ariel.config import Settings
 from ariel.conversation.turn import Ariel, Event, TurnUnfinished
 from ariel.memory.memories import KINDS, SENSITIVITIES, STABILITIES, STATUSES
 from ariel.memory.store import Store
-from ariel.voice import VoiceError
+from ariel.voice import MAX_AUDIO, VoiceError
+from ariel.voice import hear as stt
 from ariel.voice import speak as tts
 from ariel.router.claude import Reply
 from ariel.web.auth import verify_password
@@ -114,6 +115,17 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
         except VoiceError as e:
             raise HTTPException(502, str(e))
         return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/hear", dependencies=[Depends(signed_in)])
+    async def hear(request: Request) -> dict:
+        """One push-to-talk recording (the raw audio as the body) → {"text", "language"} via Scribe."""
+        if int(request.headers.get("content-length") or 0) > MAX_AUDIO:
+            raise HTTPException(413, "recording too long")
+        audio = await request.body()
+        try:
+            return await asyncio.to_thread(stt, audio, request.headers.get("content-type", "audio/webm"))
+        except VoiceError as e:
+            raise HTTPException(502, str(e))
 
     @app.get("/voice")
     def voice_page() -> FileResponse:

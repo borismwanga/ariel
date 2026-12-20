@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-20 (Ariel hears me)
+- **Push-to-talk:** hold the ring (or Space) on `/voice`, or hold **TALK** in the chat; speak; release.
+  - `ears.js` records (the microphone is on only while held) and posts to `POST /api/hear` (signed in,
+    10 MB cap). Scribe v3 returns the text.
+  - **Keyterms** for the system's names: on my recording, Proxmox, Sol, Nginx, Jupiter, Docker and Vega
+    all came out right (before: "Rocksmoks", "Seoul", "XBox"). WER 19.4 %, 89 s of audio in 3.1 s.
+  - **Spoken commands work:** "stop", "nouvelle conversation", "silence"… run directly; "réfléchis
+    bien …" goes to Opus; anything else is sent as a message.
+  - **Talking interrupts her.** A tap under 350 ms is ignored, and recordings are limited to a minute.
+- **The ring listens:** while I talk, my voice moves the particles in the key colour. Her voice uses the
+  accent colour.
+- It needs `https://ariel.sol.lan` (browsers block the microphone on http). Checked: a 3 MB upload
+  passes NPM.
+- README brought up to date (what she can do, code layout, pages, voice, commands).
+- Tests: 49 Python, plus 10 in Node.
+
 ## 2026-12-20 (Ariel speaks)
 - **Her voice is live (D12):** the ElevenLabs voice "Ariel" (`zQzu7e27FKnjFswCra71`) on `eleven_v4_turbo`.
   Settings `ARIEL_VOICE_ID`, `ARIEL_TTS_MODEL`. Speaking only; hearing comes with the new machine (my

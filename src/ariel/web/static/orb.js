@@ -3,7 +3,7 @@
 //   idle      still; drawn once
 //   thinking  the particles drift along the orbit (orbit motion is allowed)
 //   speaking  her real voice pushes them outward, band by band, in the accent colour
-//   listening reserved for hearing (new hardware)
+//   listening Boris's voice (the microphone, while push-to-talk is held) moves them, in the key colour
 // prefers-reduced-motion: always the still ring; the state is written out by the page.
 (function () {
   const N = 1100, TILT = -0.38;  // ring tilt in radians, as in icon.svg
@@ -46,7 +46,7 @@
     loop() {
       this.raf = requestAnimationFrame(() => {
         if (this.state === "thinking") this.phase += 0.0025;
-        const lv = this.state === "speaking" ? this.levels(48) : null;
+        const lv = this.state === "speaking" || this.state === "listening" ? this.levels(48) : null;
         for (const p of this.points) {
           const band = lv ? lv[Math.floor((((p.a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * lv.length) % lv.length] : 0;
           p.d += (band * band * 0.55 - p.d) * 0.25;  // ease toward the sound, back to rest when it stops
@@ -61,15 +61,17 @@
       if (!w || !h) return;
       g.clearRect(0, 0, w, h);
       const R = Math.min(w, h) * 0.36, cx = w / 2, cy = h / 2;
-      const orbit = cssVar("--o-orbit") || "#FFFFFF", accent = cssVar("--o-accent") || "#FFFFFF";
-      const speaking = this.state === "speaking";
+      const orbit = cssVar("--o-orbit") || "#FFFFFF";
+      const moved = this.state === "speaking" ? cssVar("--o-accent") || "#FFFFFF"
+        : this.state === "listening" ? cssVar("--o-key") || "#AAAAAA" : orbit;
+      const speaking = this.state === "speaking" || this.state === "listening";
       const dot = Math.max(1, (devicePixelRatio || 1) * 0.9);
       for (const p of this.points) {
         const a = p.a + this.phase * p.s, r = R * (p.r + p.d);
         // a flattened ellipse (the ring seen at an angle), then tilted
         const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.34;
         const X = cx + x * Math.cos(TILT) - y * Math.sin(TILT), Y = cy + x * Math.sin(TILT) + y * Math.cos(TILT);
-        g.fillStyle = rgba(speaking && p.d > 0.02 ? accent : orbit, Math.min(1, p.o + p.d * 2));
+        g.fillStyle = rgba(speaking && p.d > 0.02 ? moved : orbit, Math.min(1, p.o + p.d * 2));
         g.fillRect(X, Y, dot, dot);
       }
       // Uranus: a hairline circle at the centre
