@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2026-12-20 (V1 · projects and tasks)
+- **Projects and tasks** ([work.py](src/ariel/work.py)), in Ariel's database:
+  - **Projects:** name, area, status (active / paused / done / dropped), this week's focus, next step,
+    blockers, deadline.
+  - **Tasks:** optionally in a project, with priority, due date and notes.
+  - A **project log** of what happened (created, status, progress, decisions, blockers, tasks done).
+- **Ariel keeps them up to date as I talk**, with three tools: `work_view` (overview, one project,
+  tasks), `project` (create, update, log progress) and `task` (add, update, done, drop, reopen). Bad
+  input (an unknown project, a date that isn't a date) goes back to her to correct.
+- **Every new conversation starts with my active projects**, next steps, blockers and what's due within
+  a week, frozen into the system prompt like the profile.
+- **The Work page** `https://ariel.sol.lan/work` (WORK in the chat header, `/work`):
+  - This week's focus first; tick tasks off; change status, focus and deadline.
+  - Edit a project, adding to its history; add tasks; delete with two steps.
+  - OrreryOS look, all three palettes.
+- Capabilities: when to track (and when to ask instead), and how projects differ from memories.
+- **Live test** (throwaway database, made-up project):
+  - She created "Vega" as this week's focus, with a task due Friday, and pointed out that Friday is
+    Christmas Day.
+  - "La spec est finie" → task ticked, progress logged, next step set.
+  - In a new conversation: "what's left on Vega, my priorities this week?" → all correct, plus the bank
+    call tomorrow.
+- Tests: 59 Python, plus 11 in Node.
+
 ## 2026-12-20 (Voice · a real Uranus, a real call)
 - **Uranus in 3D** ([orb.js](src/ariel/web/static/orb.js)), drawn like the OrreryOS Engine: a sphere with its grid
   (the far side hidden), the ten main rings at their real radii (1.64–2.00 planet radii) as hairlines that pass

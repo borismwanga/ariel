@@ -35,6 +35,7 @@ across days, has opinions of her own, and knows when to stay quiet.
 | **Talk** | French, Dutch and English, mixed as I do. One consistent character ([persona/ariel.md](persona/ariel.md)). Claude Sonnet 5.5, with Opus 5.5 on request (D8), and effort chosen per message by a local classifier (D9). |
 | **Remember** | Learns from what I say, asks before keeping anything sensitive, keeps changes as history, never invents a shared past (M2–M3). |
 | **Keep a diary** | Each quiet conversation becomes a dated entry; "what did we talk about yesterday?" works (M4). |
+| **Track projects and tasks** | She keeps my projects (status, next step, blockers, this week's focus) and tasks up to date as I talk, and starts every conversation knowing them. All visible and editable at `/work` (V1). |
 | **Look things up** | Web search and page reading, with sources shown under her reply (D11). |
 | **Speak and listen** | Her own designed voice, sentence by sentence as she writes; push-to-talk in any mix of FR/NL/EN (D12). |
 | **Look after herself** | Nightly: diary catch-up, encrypted backup to Sol, memory consolidation; push alert on failure (D10). |
@@ -66,6 +67,7 @@ src/ariel/
                   ears.js (push-to-talk), conversation.js (hands-free), orb.js (particle ring),
                   orrery.js and orrery.css (palettes)
   voice.py        speaking and hearing (ElevenLabs: her voice, Scribe)
+  work.py         projects, tasks and their history
   nightly.py      the 03:30 job: diary, encrypted backup to Sol, consolidation
 bench/            every model choice, measured: embeddings, effort, taste tests, voice/ (tts, stt)
 deploy/           uranus/ (service, nightly job, setup, restore) · sol/ (backup receiver)
@@ -74,7 +76,7 @@ tests/            uv run pytest -q   ·   node --test "tests/*.test.mjs"
 
 ## Interface
 
-Ariel's pages (`/` chat, `/memory` inspector, `/voice` ring) wear the [OrreryOS](https://github.com/borismwanga/orreryos) look:
+Ariel's pages (`/` chat, `/memory` inspector, `/work` projects, `/voice` ring) wear the [OrreryOS](https://github.com/borismwanga/orreryos) look:
 JetBrains Mono, the panel grammar (`// ARIEL.0xM13 — M4`), and the design tokens of all three palettes
 (`static/orrery.css`, a copy of OrreryOS's generated `design-system/dist/tokens.css`).
 
@@ -128,6 +130,7 @@ matching ones.
 | `/converse` | "mode conversation" · "conversation mode" · "gespreksmodus" | hands-free conversation on and off (voice page) |
 | `/palette a\|b\|c\|reset` | | colours in this browser |
 | `/memory` | | opens the memory page |
+| `/work` | | opens projects and tasks |
 | `/status` | | model, effort, memory counts, host, palette |
 
 Spoken commands count only as the whole utterance. `//text` sends a message that starts with `/`.
