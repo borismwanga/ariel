@@ -22,6 +22,7 @@ from ariel.memory.reflection import Reflector
 from ariel.memory.store import Store, text_of
 from ariel.router.claude import Claude, Reply
 from ariel.router.effort import LEVELS, EffortClassifier
+from ariel.work import Work
 
 log = logging.getLogger(__name__)
 
@@ -41,9 +42,10 @@ class Event:
 
 class Ariel:
     def __init__(self, settings: Settings, store: Store, claude: Claude, memory: Memory,
-                 effort: EffortClassifier, reflector: Reflector | None = None):
+                 effort: EffortClassifier, reflector: Reflector | None = None, work: Work | None = None):
         self.settings, self.store, self.claude = settings, store, claude
         self.memory, self.effort, self.reflector = memory, effort, reflector
+        self.work = work or Work(store.db)
         self.tz = ZoneInfo(settings.timezone)
         self.background: set[asyncio.Task] = set()
 
@@ -64,7 +66,8 @@ class Ariel:
         history = self.store.api_messages(conversation_id)
         system = self.store.system(conversation_id)
         if system is None:
-            system = system_blocks(s.persona_dir, self.memory.profile(), self.memory.recent_episodes())
+            system = system_blocks(s.persona_dir, self.memory.profile(), self.memory.recent_episodes(),
+                                   self.work.summary(datetime.now(self.tz).date()))
             self.store.freeze_system(conversation_id, system)
 
         level, reason = await asyncio.to_thread(self.effort.classify, text)
@@ -111,7 +114,7 @@ class Ariel:
             results = []
             for block in tool_uses:
                 outcome = run_tool(self.memory, block["name"], block.get("input"), conversation_id,
-                                   evidence=text, tz=self.tz)
+                                   evidence=text, tz=self.tz, work=self.work)
                 results.append({"type": "tool_result", "tool_use_id": block["id"], "content": outcome.result,
                                 **({"is_error": True} if outcome.is_error else {})})
                 if outcome.event:

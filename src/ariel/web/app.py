@@ -147,6 +147,7 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
         s = ariel.settings
         return {"chat_model": s.chat_model, "chat_effort": s.chat_effort, "deep_model": s.deep_model,
                 "host": s.host_code, "memories": len(ariel.memory.all()),
+                "projects": len(ariel.work.projects(("active",))), "tasks": len(ariel.work.tasks()),
                 "proposed": len(ariel.memory.all(statuses=("proposed",))),
                 "reviews": len(ariel.memory.open_reviews())}
 
@@ -272,6 +273,56 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
         if not memory.delete(mid):
             raise HTTPException(404)
         return {"deleted": mid}
+
+    # projects and tasks (V1); bad input raises WorkError (a ValueError) → 422 with the reason
+
+    work = ariel.work
+
+    @app.get("/work")
+    def work_page() -> FileResponse:
+        return FileResponse(STATIC / "work.html")
+
+    @app.get("/api/work", dependencies=[Depends(signed_in)])
+    def work_all(finished: bool = False) -> dict:
+        statuses = ("active", "paused", "done", "dropped") if finished else ("active", "paused")
+        projects = work.projects(statuses)
+        for p in projects:
+            p["tasks"] = work.tasks(project_id=p["id"])
+            p["log"] = work.log(p["id"], limit=5)
+        return {"projects": projects, "loose": [t for t in work.tasks() if not t["project_id"]]}
+
+    @app.post("/api/projects", dependencies=[Depends(signed_in)])
+    def add_project(body: dict) -> dict:
+        fields = {k: v for k, v in body.items() if k != "name"}
+        return work.project(work.create_project(body.get("name", ""), **fields))
+
+    @app.patch("/api/projects/{pid}", dependencies=[Depends(signed_in)])
+    def edit_project(pid: int, body: dict) -> dict:
+        body.pop("source", None); body.pop("id", None)
+        note = body.pop("note", "") or ""
+        return work.update_project(pid, note=note, note_kind=body.pop("note_kind", "progress"), **body)
+
+    @app.delete("/api/projects/{pid}", dependencies=[Depends(signed_in)])
+    def remove_project(pid: int) -> dict:
+        if not work.delete_project(pid):
+            raise HTTPException(404)
+        return {"deleted": pid}
+
+    @app.post("/api/tasks", dependencies=[Depends(signed_in)])
+    def add_task(body: dict) -> dict:
+        fields = {k: v for k, v in body.items() if k not in ("title", "project")}
+        return work.task(work.add_task(body.get("title", ""), body.get("project"), **fields))
+
+    @app.patch("/api/tasks/{tid}", dependencies=[Depends(signed_in)])
+    def edit_task(tid: int, body: dict) -> dict:
+        body.pop("source", None); body.pop("id", None)
+        return work.update_task(tid, **body)
+
+    @app.delete("/api/tasks/{tid}", dependencies=[Depends(signed_in)])
+    def remove_task(tid: int) -> dict:
+        if not work.delete_task(tid):
+            raise HTTPException(404)
+        return {"deleted": tid}
 
     return app
 

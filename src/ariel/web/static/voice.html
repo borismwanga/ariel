@@ -22,49 +22,83 @@
   html, body { height: 100%; margin: 0; }
   body {
     background: var(--o-bg); color: var(--o-text); font: 14px/1.6 var(--o-font-mono);
-    display: flex; flex-direction: column;
+    display: flex; flex-direction: column; overflow: hidden;
     padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
   }
-  .wrap { max-width: 760px; width: 100%; margin: 0 auto; }
-  header { display: flex; align-items: baseline; gap: 12px; padding-top: 16px; color: var(--o-header); }
-  header h1 { font-size: inherit; font-weight: 400; margin: 0; flex: 1; letter-spacing: .02em; }
+  .wrap { max-width: 860px; width: 100%; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 12px; padding-top: 14px; color: var(--o-header); }
+  header h1 { font-size: inherit; font-weight: 400; margin: 0; flex: 1; letter-spacing: .02em; white-space: nowrap;
+              overflow: hidden; text-overflow: ellipsis; }
+  #timer { color: var(--o-accent); font-variant-numeric: tabular-nums; }
   a, button { font: inherit; color: var(--o-key); }
   button { background: none; border: 1px solid var(--o-line); padding: 2px 8px; cursor: pointer; text-transform: uppercase; }
   button:hover { background: var(--o-hover); color: var(--o-bright); }
   button.on { background: var(--o-highlight); color: var(--o-bright); }
   :focus-visible { outline: 1px solid var(--o-accent); outline-offset: 2px; }
-  .rule { border-top: 1px solid var(--o-line); margin: 8px 0; }
+  .rule { border-top: 1px solid var(--o-line); margin: 8px 0 0; }
   main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  canvas { flex: 1; width: 100%; min-height: 220px; display: block; touch-action: none; cursor: pointer;
+  canvas { flex: 1; width: 100%; min-height: 180px; display: block; touch-action: none; cursor: pointer;
            -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  .said { color: var(--o-header); font-size: 12px; min-height: 1.6em; }
-  .reply { color: var(--o-text); white-space: pre-wrap; overflow-y: auto; max-height: 30vh; min-height: 1.6em; }
-  .reply.error { color: var(--o-danger); }
+  /* the state, under the planet: ● LISTENING · THINKING … · SPEAKING */
+  .status { text-align: center; color: var(--o-muted); font-size: 12px; letter-spacing: .12em; min-height: 1.6em; }
+  .status.listening { color: var(--o-key); }
+  .status.speaking { color: var(--o-accent); }
+  .status.thinking::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: " ."; } 50% { content: " . ."; } 75% { content: " . . ."; } }
+  /* captions: what Boris says (live) and what Ariel says, revealed with her voice */
+  .captions { text-align: center; padding: 6px 0 4px; }
+  .said { color: var(--o-header); font-size: 13px; min-height: 1.6em; }
+  .said .partial { color: var(--o-muted); }
+  .reply { color: var(--o-bright); font-size: 17px; line-height: 1.55; white-space: pre-wrap; overflow-y: auto;
+           max-height: 26vh; min-height: 1.6em; margin: 4px auto 0; max-width: 680px; scrollbar-width: none; }
+  .reply.error { color: var(--o-danger); font-size: 14px; }
+  /* the call bar */
+  .controls { display: flex; justify-content: center; align-items: center; gap: 28px; padding: 14px 0 6px; }
+  .round { width: 52px; height: 52px; border-radius: 50%; padding: 0; font-size: 10px; letter-spacing: .06em; }
+  .round.call { width: 76px; height: 76px; font-size: 12px; border-color: var(--o-accent); color: var(--o-accent); }
+  .round.call.on { background: var(--o-accent); color: var(--o-accent-ink); }
+  .round.call.on:hover { color: var(--o-accent-ink); }
   form { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; }
   .prompt { color: var(--o-accent); padding-top: 4px; }
   textarea { flex: 1; font: inherit; color: var(--o-bright); background: var(--o-surface); border: 1px solid var(--o-line);
              padding: 4px 8px; resize: none; }
-  .caption { color: var(--o-muted); font-size: 12px; margin: 6px 0 12px; }
+  .caption { color: var(--o-muted); font-size: 11px; margin: 6px 0 12px; text-align: center; }
+  header h1, textarea, .wrap { min-width: 0; }   /* let long lines shrink instead of widening the page */
+  @media (max-width: 480px) {
+    header { gap: 8px; font-size: 12px; }
+    .controls { gap: 22px; }
+    .reply { font-size: 16px; }
+  }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .status.thinking::after { animation: none; content: " …"; } }
 </style>
 </head>
 <body>
 <header class="wrap">
   <h1>// ARIEL.<span data-host>0xM13</span> — <span id="state">IDLE</span></h1>
+  <span id="timer" aria-label="Call time"></span>
   <a href="/">← CHAT</a>
-  <button type="button" id="conv" title="Hands-free: just talk; Ariel answers when you've finished. /converse">CONVERSATION</button>
   <button type="button" data-palette-button>PAL.A</button>
 </header>
 <div class="wrap"><div class="rule"></div></div>
 <main class="wrap">
   <canvas id="orb" role="button" tabindex="0" aria-label="Hold to talk to Ariel"></canvas>
-  <div class="said" id="said" aria-live="polite"></div>
-  <div class="reply" id="reply" aria-live="polite"></div>
-  <form id="form">
+  <div class="status" id="status" aria-hidden="true"></div>
+  <section class="captions" aria-live="polite">
+    <div class="said" id="said"></div>
+    <div class="reply" id="reply"></div>
+  </section>
+  <div class="controls">
+    <button type="button" class="round" id="kbd" title="Type a message" aria-pressed="false">TYPE</button>
+    <button type="button" class="round call" id="conv" title="Hands-free: just talk; Ariel answers when you've finished. /converse">CALL</button>
+    <button type="button" class="round on" id="speaker" title="Her voice on or off (/voice, /silence)" aria-pressed="true">VOICE</button>
+  </div>
+  <form id="form" hidden>
     <span class="prompt" aria-hidden="true">▸</span>
     <textarea id="text" rows="1" placeholder="Talk to Ariel (she answers aloud)" aria-label="Message"></textarea>
     <button type="submit">SEND</button>
   </form>
-  <div class="caption" id="caption">HOLD THE RING OR SPACE — TALK · CONVERSATION — HANDS-FREE · ESC — STOP · /help</div>
+  <div class="caption" id="caption">CALL — HANDS-FREE · HOLD URANUS OR SPACE — TALK · ESC — STOP · /help</div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -73,24 +107,52 @@ voice.enabled = true;                       // this page always speaks, unless /
 const orb = new ArielOrb($("orb"), (n) => ears.levels(n) || voice.levels(n) || conv.levels(n));
 let controller = null, busy = false;
 
-// state shown in the header (and by the ring): IDLE · LISTENING · THINKING · SPEAKING
-// In conversation mode, "idle" is "listening": the microphone is open and the ring follows the room.
+// state shown in the header, under the planet, and by the rings: IDLE · LISTENING · THINKING · SPEAKING
+// In conversation mode, "idle" is "listening": the microphone is open and the rings follow the room.
+const STATUS = { idle: "", listening: "● LISTENING", thinking: "THINKING", speaking: "SPEAKING" };
 function state(s) {
   if (s === "idle" && conv.active) s = "listening";
   orb.set(s);
   $("state").textContent = s.toUpperCase();
+  $("status").textContent = STATUS[s] || "";
+  $("status").className = "status " + s;
 }
+
+// Her captions follow her voice: each sentence is revealed word by word over the time it takes her to say it.
+// Without her voice (/silence, or a voice error) the text shows as it arrives. `full` keeps the whole reply
+// (the echo check compares what the microphone hears with it).
+let full = "";
+const cap = { shown: "", text: "", start: 0, ms: 0, raf: 0 };
+function capReset() { cancelAnimationFrame(cap.raf); full = ""; Object.assign(cap, { shown: "", text: "", raf: 0 }); }
+function capRender(progress) {
+  const words = cap.text.split(/(?<=\s)/);
+  const n = Math.min(words.length, Math.ceil(words.length * progress));
+  $("reply").textContent = cap.shown + words.slice(0, n).join("");
+  $("reply").scrollTop = 1e9;
+}
+voice.onsentence = (text, seconds) => {
+  cancelAnimationFrame(cap.raf);
+  cap.shown += cap.text ? cap.text.trimEnd() + " " : "";
+  Object.assign(cap, { text, start: performance.now(), ms: Math.max(300, seconds * 1000 * 0.92) });
+  const tick = () => {
+    const p = Math.min(1, (performance.now() - cap.start) / cap.ms);
+    capRender(p);
+    if (p < 1) cap.raf = requestAnimationFrame(tick);
+  };
+  tick();
+};
+function showAll() { cancelAnimationFrame(cap.raf); $("reply").textContent = full; $("reply").scrollTop = 1e9; }
 voice.onstate = (s) => {
   if (ears.listening) return;  // the ring belongs to Boris while he talks
   state(s === "speaking" ? "speaking" : busy ? "thinking" : "idle");
 };
-voice.onerror = (m) => { $("reply").classList.add("error"); $("reply").textContent += "\n[voice: " + m + "]"; };
+voice.onerror = (m) => { showAll(); $("reply").classList.add("error"); $("reply").textContent += "\n[voice: " + m + "]"; };
 
 async function send(text, deep = false, channel = voice.enabled ? "voice-typed" : "web") {
   voice.stop(); voice.unlock(); voice.begin();
   busy = true; state("thinking");
   $("said").textContent = "BORIS — " + text;
-  $("reply").textContent = ""; $("reply").classList.remove("error");
+  capReset(); $("reply").textContent = ""; $("reply").classList.remove("error");
   const mine = controller = new AbortController();  // an interrupted reply must not clean up after this one
   try {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -108,13 +170,13 @@ async function send(text, deep = false, channel = voice.enabled ? "voice-typed" 
         const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
         const event = /^event: (.*)$/m.exec(chunk)?.[1];
         const data = JSON.parse(/^data: (.*)$/m.exec(chunk)?.[1] || "{}");
-        if (event === "delta") { $("reply").textContent += data.text; voice.feed(data.text); }
+        if (event === "delta") { full += data.text; voice.feed(data.text); if (!voice.enabled) showAll(); }
         if (event === "done") data.stop_reason === "refusal" ? voice.stop() : voice.end();
         if (event === "error") throw new Error(data.message);
       }
     }
   } catch (e) {
-    if (e.name !== "AbortError") { $("reply").classList.add("error"); $("reply").textContent += "\n" + e.message; }
+    if (e.name !== "AbortError") { showAll(); $("reply").classList.add("error"); $("reply").textContent += "\n" + e.message; }
     voice.stop();
   } finally {
     if (controller === mine) {
@@ -125,17 +187,18 @@ async function send(text, deep = false, channel = voice.enabled ? "voice-typed" 
 }
 
 function stop() { voice.stop(); if (controller) controller.abort(); state("idle"); }
-const MSG = (t) => { $("reply").classList.remove("error"); $("reply").textContent = t; };
+const MSG = (t) => { capReset(); $("reply").classList.remove("error"); $("reply").textContent = t; };
 const ACTIONS = {
   help: () => MSG(ArielCommands.helpLines().join("\n")),
   new: async () => { await fetch("/api/conversation/new", { method: "POST" }); MSG("New conversation."); },
   deep: (arg) => (arg ? send(arg, true) : MSG("/deep needs a message here.")),
   stop,
-  silence: () => { voice.enabled = false; voice.stop(); MSG("Silence: she writes only, until /voice."); },
-  voice: () => { voice.enabled = true; voice.unlock(); MSG("Voice on."); },
+  silence: () => { setVoice(false); MSG("Silence: she writes only, until /voice."); },
+  voice: () => { setVoice(true); MSG("Voice on."); },
   palette: (arg) => (orrery.setPalette(arg.toLowerCase()) || arg === "reset" && orrery.reset(),
                      MSG("PAL." + orrery.palette().toUpperCase())),
   memory: () => { location.href = "/memory"; },
+  work: () => { location.href = "/work"; },
   status: () => { location.href = "/"; },
   converse: () => toggleConversation(),
 };
@@ -159,14 +222,14 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { ears.can
 
 // Conversation mode (conversation.js): hands-free. Scribe ends each turn; the turn is handled like a
 // push-to-talk result. Talking over Ariel interrupts her, unless it's her own voice coming back (echo).
-const recent = () => [$("reply").textContent.slice(-500)];
+const recent = () => [full.slice(-500)];
 const interruptible = () => voice.playing || busy;
 conv.onpartial = (text) => {
   if (interruptible()) {
     if (ArielSpeech.echo(text, recent())) return;   // her own voice through the speakers
     stop();                                         // Boris is talking: she stops and listens
   }
-  $("said").textContent = "BORIS — " + text + " …";
+  $("said").replaceChildren("BORIS — ", Object.assign(document.createElement("span"), { className: "partial", textContent: text + " …" }));
   state("listening");
 };
 conv.onturn = (text) => {
@@ -174,19 +237,29 @@ conv.onturn = (text) => {
   if (interruptible()) stop();
   heard_(text);
 };
+// the call timer: mm:ss while conversation mode is on
+let callStart = 0, callTimer = 0;
+function clock() {
+  if (!conv.active) { clearInterval(callTimer); callTimer = 0; callStart = 0; $("timer").textContent = ""; return; }
+  if (!callStart) { callStart = Date.now(); callTimer = setInterval(clock, 1000); }
+  const s = Math.floor((Date.now() - callStart) / 1000);
+  $("timer").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
 conv.onstatus = (s) => {
-  if (s === "quiet") MSG("Conversation mode switched itself off after 3 quiet minutes (streamed audio is billed).");
-  $("conv").textContent = conv.active ? "CONVERSATION.ON" : "CONVERSATION";
+  if (s === "quiet") MSG("The call ended itself after 3 quiet minutes (streamed audio is billed).");
+  $("conv").textContent = conv.active ? "END" : "CALL";
   $("conv").classList.toggle("on", conv.active);
+  $("conv").title = conv.active ? "End the call" : "Hands-free: just talk; Ariel answers when you've finished. /converse";
+  clock();
   if (s === "closed" && !busy && !voice.playing) state("idle");
 };
 conv.onerror = (m) => MSG("Conversation mode: " + m);
 async function toggleConversation() {
-  if (conv.active) { conv.stop(); return MSG("Conversation mode off."); }
+  if (conv.active) { conv.stop(); conv.onstatus(""); return MSG("Call ended."); }
   voice.unlock();
   try {
     await conv.start(voice.ctx);
-    MSG("Conversation mode: just talk. I answer when you've finished. Headphones avoid echo.");
+    MSG("Just talk: I answer when you've finished. Headphones avoid echo.");
     state("idle");
   } catch (e) {
     MSG(e.name === "NotAllowedError" ? "Microphone blocked: allow it for this site, then try again." : e.message);
@@ -194,6 +267,25 @@ async function toggleConversation() {
   conv.onstatus("");
 }
 $("conv").addEventListener("click", toggleConversation);
+
+// her voice on or off (the page speaks by default; /silence and /voice do the same)
+function setVoice(on) {
+  voice.enabled = on;
+  if (on) voice.unlock(); else { voice.stop(); showAll(); }
+  $("speaker").classList.toggle("on", on);
+  $("speaker").setAttribute("aria-pressed", String(on));
+  $("speaker").textContent = on ? "VOICE" : "MUTED";
+}
+$("speaker").addEventListener("click", () => setVoice(!voice.enabled));
+
+// typing: hidden on touch screens until asked for, shown where there is a keyboard
+function showForm(on) {
+  $("form").hidden = !on;
+  $("kbd").classList.toggle("on", on);
+  $("kbd").setAttribute("aria-pressed", String(on));
+  if (on) $("text").focus();
+}
+$("kbd").addEventListener("click", () => showForm($("form").hidden));
 if (!conv.supported) $("conv").title = "Conversation mode needs https://ariel.sol.lan and a recent browser.";
 
 // Push-to-talk: hold the ring (touch or mouse) or Space. Pressing while she speaks or thinks interrupts her.
@@ -209,7 +301,7 @@ async function talkStart() {
     await ears.start(voice.ctx);
     if (!holding) { ears.cancel(); return; } // released before the microphone was ready
     state("listening");
-    $("said").textContent = "BORIS — …";
+    $("said").replaceChildren("BORIS — ", Object.assign(document.createElement("span"), { className: "partial", textContent: "…" }));
   } catch (e) {
     holding = false;
     MSG(e.name === "NotAllowedError" ? "Microphone blocked: allow it for this site, then try again." : e.message);
@@ -251,7 +343,7 @@ if (!ears.supported) $("caption").textContent = isSecureContext
   ? "THIS BROWSER CAN'T RECORD · ENTER — SEND · /help"
   : "TALKING NEEDS HTTPS: OPEN https://ariel.sol.lan/voice · ENTER — SEND";
 state("idle");
-$("text").focus();
+showForm(matchMedia("(pointer: fine)").matches);
 </script>
 </body>
 </html>

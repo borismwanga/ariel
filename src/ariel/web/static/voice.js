@@ -16,6 +16,7 @@
       this.split = ArielSpeech.splitter();
       this.onstate = () => {};  // "speaking" | "idle"
       this.onerror = () => {};
+      this.onsentence = () => {};  // (text, seconds) as each sentence starts playing: captions follow her voice
     }
     setEnabled(on) {
       this.enabled = on;
@@ -48,7 +49,7 @@
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "voice HTTP " + r.status);
         return this.ctx.decodeAudioData(await r.arrayBuffer());
       });
-      this.queue.push({ gen, audio });
+      this.queue.push({ gen, audio, text: sentence });
       if (!this.playing) this.next();
     }
     async next() {
@@ -68,6 +69,7 @@
       src.onended = () => { if (this.source === src) { this.source = null; this.next(); } };
       this.source = src;
       src.start();
+      this.onsentence(item.text, buffer.duration);
     }
     stop() {
       this.generation++;

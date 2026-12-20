@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Ariel · Work</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/orrery.css">
+<script src="/static/orrery.js"></script>
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url(/static/fonts/JetBrainsMono-Regular.ttf); font-weight: 400; }
+  /* colours: OrreryOS tokens, all three palettes (orrery.css); orrery.js sets data-palette on <html> */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--o-bg); color: var(--o-text); font: 14px/1.6 var(--o-font-mono);
+         padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 32px); }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 12px; padding-top: 16px; color: var(--o-header); flex-wrap: wrap; }
+  header h1 { font-size: inherit; font-weight: 400; margin: 0; flex: 1; }
+  a { color: var(--o-key); }
+  .rule { border-top: 1px solid var(--o-line); margin: 8px 0 16px; }
+  h2 { font-size: inherit; font-weight: 400; color: var(--o-header); margin: 28px 0 8px; }
+  button, select, input, textarea { font: inherit; color: var(--o-key); background: none; border: 1px solid var(--o-line); padding: 2px 8px; }
+  button { cursor: pointer; text-transform: uppercase; }
+  button:hover { background: var(--o-hover); color: var(--o-bright); }
+  button.on { background: var(--o-highlight); color: var(--o-bright); }
+  button.danger { color: var(--o-danger); }
+  :focus-visible { outline: 1px solid var(--o-accent); outline-offset: 2px; }
+  input[type=text], input[type=date], textarea { color: var(--o-bright); background: var(--o-surface); }
+  .project { border-left: 1px solid var(--o-line); padding: 4px 0 8px 12px; margin: 0 0 18px; }
+  .project.focus { border-left-color: var(--o-accent); }
+  .project.paused .name, .project.done .name, .project.dropped .name { color: var(--o-muted); }
+  .name { color: var(--o-bright); }
+  .id, .key { color: var(--o-key); }
+  .meta, .log { color: var(--o-muted); font-size: 12px; }
+  .line { margin: 2px 0; }
+  .warn { color: var(--o-warn); }
+  .danger-text { color: var(--o-danger); }
+  .task { display: flex; gap: 8px; align-items: baseline; margin: 2px 0; }
+  .task input[type=checkbox] { accent-color: var(--o-accent); }
+  .task .title { flex: 1; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .form { display: grid; gap: 6px; margin: 6px 0; }
+  .form .row2 { display: flex; gap: 6px; flex-wrap: wrap; }
+  .form input[type=text], .form textarea { width: 100%; }
+  .empty { color: var(--o-muted); }
+  .error { color: var(--o-danger); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>// WORK.<span data-host>0xM13</span> — PROJECTS</h1>
+    <button type="button" id="finished">SHOW.FINISHED</button>
+    <button type="button" id="add">+ PROJECT</button>
+    <button type="button" data-palette-button>PAL.A</button>
+    <a href="/">← CHAT</a>
+  </header>
+  <div class="rule"></div>
+  <div id="adder"></div>
+  <div id="error" class="error"></div>
+  <div id="projects"></div>
+  <h2>// TASKS — NO.PROJECT</h2>
+  <div id="loose"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let showFinished = false;
+const today = () => new Date().toISOString().slice(0, 10);
+
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children) if (c != null) e.append(c);
+  return e;
+}
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json" },
+                                body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { location.href = "/"; throw new Error("signed out"); }
+  if (!r.ok) { const m = (await r.json().catch(() => ({}))).detail || "HTTP " + r.status; $("error").textContent = m; throw new Error(m); }
+  $("error").textContent = "";
+  return r.json();
+}
+function due(d) {
+  if (!d) return null;
+  const days = Math.round((new Date(d) - new Date(today())) / 864e5);
+  const rel = days === 0 ? "TODAY" : days === 1 ? "TOMORROW" : days < 0 ? -days + "D OVERDUE" : "IN " + days + "D";
+  return el("span", { class: days < 0 ? "danger-text" : days <= 2 ? "warn" : "" }, " · DUE " + d + " (" + rel + ")");
+}
+
+function task(t) {
+  const box = el("input", { type: "checkbox", "aria-label": "Done: " + t.title,
+    onchange: async () => { await api(`/api/tasks/${t.id}`, "PATCH", { status: "done" }); load(); } });
+  return el("div", { class: "task" }, box, el("span", { class: "id" }, "t" + t.id),
+    el("span", { class: "title" }, t.title,
+       t.priority !== "normal" ? el("span", { class: t.priority === "high" ? "warn" : "meta" }, " · " + t.priority.toUpperCase()) : null,
+       due(t.due), t.notes ? el("span", { class: "meta" }, " · " + t.notes) : null),
+    el("button", { class: "danger", title: "Drop this task", onclick: async () => { await api(`/api/tasks/${t.id}`, "PATCH", { status: "dropped" }); load(); } }, "×"));
+}
+
+function taskAdder(project) {
+  const title = el("input", { type: "text", placeholder: "New task", "aria-label": "New task" });
+  const date = el("input", { type: "date", "aria-label": "Due" });
+  const prio = el("select", { "aria-label": "Priority" }, ...["normal", "high", "low"].map((p) => el("option", {}, p)));
+  const add = async () => {
+    if (!title.value.trim()) return;
+    await api("/api/tasks", "POST", { title: title.value, project: project ? String(project.id) : null,
+                                      due: date.value || null, priority: prio.value });
+    load();
+  };
+  title.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+  return el("div", { class: "task" }, el("span", { class: "key" }, "+"), title, date, prio, el("button", { onclick: add }, "ADD"));
+}
+
+function projectForm(p, done) {
+  const v = p || { name: "", area: "", description: "", next_step: "", blockers: "", due: "" };
+  const name = el("input", { type: "text", placeholder: "Name", value: v.name });
+  const area = el("input", { type: "text", placeholder: "Area (work, personal, homelab…)", value: v.area });
+  const desc = el("textarea", { placeholder: "What it is, and what done looks like", rows: 2 }); desc.value = v.description;
+  const next = el("input", { type: "text", placeholder: "Next step", value: v.next_step });
+  const block = el("input", { type: "text", placeholder: "Blockers (empty if none)", value: v.blockers });
+  const date = el("input", { type: "date", value: v.due || "" });
+  const note = el("input", { type: "text", placeholder: "What happened (adds to the history)" });
+  const save = async () => {
+    const body = { name: name.value, area: area.value, description: desc.value, next_step: next.value,
+                   blockers: block.value, due: date.value || "" };
+    if (p) await api(`/api/projects/${p.id}`, "PATCH", { ...body, note: note.value });
+    else await api("/api/projects", "POST", body);
+    done(); load();
+  };
+  return el("div", { class: "form" }, name, area, desc, next, block,
+    el("div", { class: "row2" }, el("span", { class: "meta" }, "DUE"), date),
+    p ? note : null,
+    el("div", { class: "row2" }, el("button", { onclick: save }, "SAVE"), el("button", { onclick: done }, "CANCEL")));
+}
+
+function project(p) {
+  const box = el("div", { class: `project ${p.status}${p.focus ? " focus" : ""}` });
+  const detail = el("div");
+  const status = el("select", { "aria-label": "Status", onchange: async () => { await api(`/api/projects/${p.id}`, "PATCH", { status: status.value }); load(); } },
+    ...["active", "paused", "done", "dropped"].map((s) => el("option", { selected: s === p.status }, s)));
+  const del = el("button", { class: "danger", onclick: async () => {
+    if (del.dataset.armed) { await api(`/api/projects/${p.id}`, "DELETE"); return load(); }
+    del.dataset.armed = "1"; del.textContent = "CONFIRM.DELETE — TASKS STAY";
+    setTimeout(() => { delete del.dataset.armed; del.textContent = "DELETE"; }, 4000);
+  } }, "DELETE");
+  box.append(
+    el("div", { class: "line" }, el("span", { class: "id" }, "p" + p.id + "  "), el("span", { class: "name" }, p.name),
+       el("span", { class: "meta" }, "  · " + p.status.toUpperCase() + (p.area ? " · " + p.area.toUpperCase() : "")), due(p.due)),
+    p.description ? el("div", { class: "meta" }, p.description) : null,
+    p.next_step ? el("div", { class: "line" }, el("span", { class: "key" }, "NEXT — "), p.next_step) : null,
+    p.blockers ? el("div", { class: "line warn" }, "BLOCKED — " + p.blockers) : null,
+    ...p.tasks.map(task),
+    p.status === "active" || p.status === "paused" ? taskAdder(p) : null,
+    p.log.length ? el("div", { class: "log" }, ...p.log.map((e) => el("div", {},
+      new Date(e.at * 1000).toISOString().slice(0, 10) + " " + e.kind.toUpperCase() + " — " + e.text))) : null,
+    el("div", { class: "actions" },
+      el("button", { class: p.focus ? "on" : "", title: "One of this week's priorities",
+        onclick: async () => { await api(`/api/projects/${p.id}`, "PATCH", { focus: !p.focus }); load(); } }, "FOCUS"),
+      status,
+      el("button", { onclick: () => detail.replaceChildren(projectForm(p, () => detail.replaceChildren())) }, "EDIT"),
+      del),
+    detail);
+  return box;
+}
+
+async function load() {
+  const data = await api("/api/work" + (showFinished ? "?finished=true" : ""));
+  const focus = data.projects.filter((p) => p.focus), rest = data.projects.filter((p) => !p.focus);
+  $("projects").replaceChildren(
+    ...(focus.length ? [el("h2", {}, "// THIS.WEEK — FOCUS"), ...focus.map(project)] : []),
+    el("h2", {}, "// PROJECTS — " + rest.length),
+    ...(rest.length ? rest.map(project) : [el("div", { class: "empty" }, "NO PROJECTS YET. TELL ARIEL, OR + PROJECT.")]));
+  $("loose").replaceChildren(...data.loose.map(task), taskAdder(null));
+}
+
+$("add").addEventListener("click", () => $("adder").replaceChildren(projectForm(null, () => $("adder").replaceChildren())));
+$("finished").addEventListener("click", () => { showFinished = !showFinished; $("finished").classList.toggle("on", showFinished); load(); });
+load();
+</script>
+</body>
+</html>

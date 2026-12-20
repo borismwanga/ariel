@@ -11,6 +11,7 @@ from datetime import date, datetime, time, timedelta
 
 from ariel.config import REPO
 from ariel.memory.memories import KINDS, STABILITIES, Memory, describe
+from ariel.work import PROJECT_STATUSES, Work, WorkError, describe_project, describe_task
 
 MAX_EPISODE_DAYS = 62
 # about_me: her own docs, read-only and limited to these files. Changes: the newest part only.
@@ -59,6 +60,75 @@ TOOLS = [
                              "description": "Id of the memory this one replaces (12 for [m12]), if any."},
             },
             "required": ["content", "kind", "stability", "sensitivity"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "work_view",
+        "description": (
+            "Look at Boris's projects and tasks. overview: active and paused projects with next steps and "
+            "open tasks; project: one project in full (tasks, recently done, history), by id or name; tasks: "
+            "open tasks, optionally for one project or due on or before a date."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "scope": {"type": "string", "enum": ["overview", "project", "tasks"]},
+                "project": {"type": "string", "description": "Project id (like 3 for [p3]) or name."},
+                "due_before": {"type": "string", "description": "YYYY-MM-DD, for tasks."},
+                "include_finished": {"type": "boolean", "description": "overview: also done and dropped projects."},
+            },
+            "required": ["scope"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "project",
+        "description": (
+            "Create or update one of Boris's projects, and log what happened on it. Use it when Boris starts, "
+            "changes, finishes or reports progress on a project. Only the fields given change."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["create", "update"]},
+                "project": {"type": "string", "description": "For update: id or name."},
+                "name": {"type": "string"},
+                "description": {"type": "string", "description": "What it is and what done looks like."},
+                "area": {"type": "string", "description": "e.g. work, personal, homelab."},
+                "status": {"type": "string", "enum": ["active", "paused", "done", "dropped"]},
+                "focus": {"type": "boolean", "description": "One of this week's priorities."},
+                "next_step": {"type": "string"},
+                "blockers": {"type": "string", "description": "What's in the way; empty string when unblocked."},
+                "due": {"type": "string", "description": "YYYY-MM-DD, or empty string to clear."},
+                "note": {"type": "string", "description": "What happened, for the project's history."},
+                "note_kind": {"type": "string", "enum": ["progress", "decision", "blocker", "note"]},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "task",
+        "description": (
+            "Add, change, complete or drop a task for Boris, optionally in a project. Use it when Boris "
+            "mentions something to do, or says something is done."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["add", "update", "done", "drop", "reopen"]},
+                "id": {"type": "integer", "description": "For everything but add: the task id (12 for [t12])."},
+                "title": {"type": "string"},
+                "project": {"type": "string", "description": "Project id or name, or empty for none."},
+                "priority": {"type": "string", "enum": ["high", "normal", "low"]},
+                "due": {"type": "string", "description": "YYYY-MM-DD, or empty string to clear."},
+                "notes": {"type": "string"},
+            },
+            "required": ["action"],
             "additionalProperties": False,
         },
     },
@@ -117,10 +187,102 @@ class ToolOutcome:
     event: dict | None  # what the UI shows, e.g. {"action": "remembered", "id": 12, "content": "..."}
 
 
+def run_work(work: Work, name: str, args: dict, conversation_id: int, today: date) -> ToolOutcome:
+    """The project and task tools. WorkError messages go back to Ariel so she can correct the call."""
+    source = f"conversation:{conversation_id}"
+    s = lambda key: args.get(key) if isinstance(args.get(key), str) else None  # strings only  # noqa: E731
+    try:
+        if name == "work_view":
+            scope = args.get("scope")
+            if scope == "overview":
+                statuses = PROJECT_STATUSES if args.get("include_finished") is True else ("active", "paused")
+                found = work.projects(statuses)
+                text = "\n".join(describe_project(p, today) for p in found) or "No projects tracked."
+                loose = [t for t in work.tasks() if not t["project_id"]]
+                if loose:
+                    text += "\n\nTasks without a project:\n" + "\n".join(describe_task(t, today) for t in loose)
+                return ToolOutcome(text, False, None)
+            if scope == "project":
+                p = work.find_project(s("project"))
+                if not p:
+                    return ToolOutcome(f"No single project matches '{s('project')}'. Try the id or the full name.", True, None)
+                p["open_tasks"] = len(work.tasks(project_id=p["id"]))
+                parts = [describe_project(p, today)]
+                if p["description"]:
+                    parts.append(f"About: {p['description']}")
+                open_ = work.tasks(project_id=p["id"])
+                parts.append("Open tasks:\n" + ("\n".join(describe_task(t, today) for t in open_) or "none"))
+                done = work.done_recently(p["id"])
+                if done:
+                    parts.append("Recently done:\n" + "\n".join(f"[t{t['id']}] {t['title']}" for t in done))
+                history = work.log(p["id"])
+                parts.append("History (newest first):\n" + "\n".join(
+                    f"{datetime.fromtimestamp(e['at']).date().isoformat()} {e['kind']}: {e['text']}" for e in history))
+                return ToolOutcome("\n\n".join(parts), False, None)
+            if scope == "tasks":
+                p = work.find_project(s("project")) if s("project") else None
+                if s("project") and not p:
+                    return ToolOutcome(f"No single project matches '{s('project')}'.", True, None)
+                found = work.tasks(project_id=p["id"] if p else None, due_before=s("due_before"))
+                return ToolOutcome("\n".join(describe_task(t, today) for t in found) or "No open tasks match.", False, None)
+            return ToolOutcome("Invalid input: scope must be overview, project or tasks.", True, None)
+
+        if name == "project":
+            fields = {k: args[k] for k in ("name", "description", "area", "status", "next_step", "blockers", "due")
+                      if isinstance(args.get(k), str)}
+            if isinstance(args.get("focus"), bool):
+                fields["focus"] = args["focus"]
+            note, kind = s("note") or "", s("note_kind") or "progress"
+            if args.get("action") == "create":
+                pid = work.create_project(fields.pop("name", ""), source=source, **fields)
+                if note:
+                    work.update_project(pid, source=source, note=note, note_kind=kind)
+                p = work.project(pid)
+                return ToolOutcome(f"Created {describe_project(p, today)}", False,
+                                   {"action": "work", "what": f"new project p{pid} · {p['name']}"})
+            if args.get("action") == "update":
+                p = work.find_project(s("project"))
+                if not p:
+                    return ToolOutcome(f"No single project matches '{s('project')}'. Use the id or full name.", True, None)
+                p = work.update_project(p["id"], source=source, note=note, note_kind=kind, **fields)
+                p["open_tasks"] = len(work.tasks(project_id=p["id"]))
+                changed = ", ".join(sorted(fields)) or ("logged" if note else "nothing")
+                return ToolOutcome(f"Updated ({changed}): {describe_project(p, today)}", False,
+                                   {"action": "work", "what": f"p{p['id']} · {p['name']} · {changed}"})
+            return ToolOutcome("Invalid input: action must be create or update.", True, None)
+
+        if name == "task":
+            action = args.get("action")
+            fields = {k: args[k] for k in ("title", "priority", "due", "notes") if isinstance(args.get(k), str)}
+            if "project" in args and isinstance(args["project"], str):
+                fields["project"] = args["project"]
+            if action == "add":
+                tid = work.add_task(fields.pop("title", ""), fields.pop("project", None), source=source, **fields)
+                t = work.task(tid)
+                return ToolOutcome(f"Added {describe_task(t, today)}", False,
+                                   {"action": "work", "what": f"new task t{tid} · {t['title']}"})
+            tid = args.get("id")
+            if not isinstance(tid, int) or isinstance(tid, bool):
+                return ToolOutcome("Invalid input: 'id' (the task number) is required.", True, None)
+            status = {"done": "done", "drop": "dropped", "reopen": "open"}.get(action)
+            if action not in ("update", "done", "drop", "reopen"):
+                return ToolOutcome("Invalid input: action must be add, update, done, drop or reopen.", True, None)
+            t = work.update_task(tid, source=source, **fields, **({"status": status} if status else {}))
+            return ToolOutcome(f"Task now: {describe_task(t, today)}", False,
+                               {"action": "work", "what": f"task t{tid} · {t['title']} · {action}"})
+    except WorkError as e:
+        return ToolOutcome(f"Not done: {e}.", True, None)
+    return ToolOutcome(f"Unknown work tool '{name}'.", True, None)
+
+
 def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
-             evidence: str | None = None, tz=None) -> ToolOutcome:
+             evidence: str | None = None, tz=None, work: Work | None = None) -> ToolOutcome:
     if not isinstance(args, dict):
         return ToolOutcome("Invalid input: expected an object.", True, None)
+    if name in ("work_view", "project", "task"):
+        if work is None:
+            return ToolOutcome("Projects and tasks aren't available here.", True, None)
+        return run_work(work, name, args, conversation_id, datetime.now(tz).date())
     if name == "about_me":
         part = args.get("part")
         if part not in SELF_DOCS:
@@ -171,4 +333,5 @@ def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
         note = f" It replaces m{replaces}, kept as history." if replaces else ""
         return ToolOutcome(f"Stored as m{mid}.{note}", False,
                            {"action": "remembered", "id": mid, "content": content.strip(), "replaces": replaces})
-    return ToolOutcome(f"Unknown tool '{name}'. Available: recall, remember, episodes, about_me.", True, None)
+    return ToolOutcome(f"Unknown tool '{name}'. Available: recall, remember, episodes, about_me, "
+                       "work_view, project, task.", True, None)

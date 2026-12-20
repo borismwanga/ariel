@@ -34,11 +34,11 @@ def profile_text(profile: list[dict], episodes: list[dict] | None = None) -> str
 
 
 def system_blocks(persona_dir: Path, profile: list[dict] | None = None,
-                  episodes: list[dict] | None = None) -> list[dict]:
+                  episodes: list[dict] | None = None, work: str = "") -> list[dict]:
     blocks = [
         {"type": "text", "text": load_prompt(persona_dir / "ariel.md")},
         {"type": "text", "text": load_prompt(persona_dir / "capabilities.md")},
-        {"type": "text", "text": profile_text(profile or [], episodes)},
+        {"type": "text", "text": profile_text(profile or [], episodes) + (f"\n\n{work}" if work else "")},
     ]
     blocks[-1]["cache_control"] = {"type": "ephemeral"}
     return blocks

@@ -67,6 +67,7 @@
 <body>
 <header>
   <h1>// ARIEL.<span data-host>0xM13</span> — <span id="state">M4</span></h1>
+  <a class="toggle" href="/work" style="text-decoration:none" title="Projects and tasks">WORK</a>
   <a class="toggle" id="memory" href="/memory" style="text-decoration:none">MEMORY</a>
   <a class="toggle" href="/voice" style="text-decoration:none" title="Ariel's voice page: the ring, and she answers aloud">RING</a>
   <button type="button" id="voice" title="Ariel reads her replies aloud (this browser). /voice · /silence">VOICE.OFF</button>
@@ -205,7 +206,7 @@ async function send(text, deep = $("deep").checked, channel = ArielVoice.enabled
         const event = /^event: (.*)$/m.exec(chunk)?.[1];
         const data = JSON.parse(/^data: (.*)$/m.exec(chunk)?.[1] || "{}");
         if (event === "delta") { reply.body.textContent += data.text; ArielVoice.feed(data.text); scroll(); }
-        if (event === "memory") note(reply, data);
+        if (event === "memory") data.action === "work" ? line(reply, "WORK — " + data.what) : note(reply, data);
         if (event === "web") line(reply, (data.action === "searched" ? "SEARCHED — " : "READ — ") + data.what);
         if (event === "sources") sources(reply, data.items);
         if (event === "done") {
@@ -260,6 +261,7 @@ const ACTIONS = {
     MSG("Palette now: " + orrery.palette().toUpperCase() + ". Use /palette a, b, c or reset (A strict mono · B blue · C mono + signal).");
   },
   memory: () => { location.href = "/memory"; },
+  work: () => { location.href = "/work"; },
   converse: () => MSG("Conversation mode lives on the voice page: open RING, then CONVERSATION."),
   status: async () => {
     const r = await fetch("/api/status");

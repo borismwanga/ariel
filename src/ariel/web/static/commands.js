@@ -20,6 +20,7 @@
       spoken: ["mode conversation", "conversation mode", "gespreksmodus", "on discute"] },
     { name: "palette", aliases: ["pal"], args: "a | b | c | reset", help: "change the colours in this browser" },
     { name: "memory", aliases: ["mem", "memoire", "geheugen"], help: "open the memory page" },
+    { name: "work", aliases: ["projects", "projets", "projecten", "tasks", "taches", "taken"], help: "open projects and tasks" },
     { name: "status", aliases: ["etat"], help: "what Ariel is running on right now" },
   ];
 

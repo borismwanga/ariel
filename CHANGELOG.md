@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-20 (Voice · a real Uranus, a real call)
+- **Uranus in 3D** ([orb.js](src/ariel/web/static/orb.js)), drawn like the OrreryOS Engine: a sphere with its grid
+  (the far side hidden), the ten main rings at their real radii (1.64–2.00 planet radii) as hairlines that pass
+  behind the planet and cross in front of it, dust on the rings, and Ariel on her orbit. Idle is still; thinking
+  turns the rings (inner ones faster) and the planet; her voice and Boris's blow the dust outward.
+- **A call screen** ([voice.html](src/ariel/web/static/voice.html)): the big **CALL** button starts hands-free
+  conversation (**END** stops it) with a call timer; **VOICE** mutes her voice; **TYPE** shows the text field
+  (shown by default where there is a keyboard). The state is written under the planet.
+- **Captions follow her voice**: each sentence is revealed word by word over the time she takes to say it
+  (`voice.onsentence`); Boris's words show live while he speaks. Without her voice, the text shows as it arrives.
+
 ## 2026-12-20 (she knows she hears, and how she is made)
 - **She knew neither:** her capabilities still said "you can't hear or play audio", and every message
   said "Channel: web".
