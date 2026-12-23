@@ -51,8 +51,22 @@ def calendar_command(settings: Settings, args: argparse.Namespace) -> None:
             sys.exit(f"Stored, but it can't be read: {errors[args.name.lower()]}")
         print(f"Stored '{args.name}'. Readable: {sum(e.calendar == args.name.lower() for e in events)} events "
               "in the next two weeks.")
+    elif args.action == "connect":
+        from ariel import graph
+        name = args.name.strip().lower()
+        if not name.replace("-", "").isalnum():
+            sys.exit("Calendar names are letters, digits and dashes, like work.")
+        mode = "busy-only" if args.busy_only else "details"
+        graph.connect(name, args.tenant, args.client, mode, path)
+        events, errors = Calendars(settings).events(today, today + timedelta(days=13))
+        if name in errors:
+            sys.exit(f"Signed in, but the calendar can't be read: {errors[name]}")
+        print(f"Connected '{name}' ({mode}). Readable: {sum(e.calendar == name for e in events)} events in the "
+              "next two weeks.")
     elif args.action == "list":
-        print("\n".join(calendars.names(path)) or "No calendars connected.")
+        found = calendars.sources(path)
+        print("\n".join(f"{n}  ({'Microsoft 365 sign-in' if k == 'graph' else 'ICS address'})"
+                        for n, k in found.items()) or "No calendars connected.")
     elif args.action == "remove":
         print("removed" if calendars.remove(args.name, path) else f"no calendar '{args.name}'")
     elif args.action == "show":
@@ -197,6 +211,11 @@ def main() -> None:
     cal_sub = cal.add_subparsers(dest="action", required=True)
     cal_sub.add_parser("add", help="store a calendar's private ICS address (asked with hidden input)").add_argument(
         "name", help="a short name, e.g. personal, work, outlook")
+    connect = cal_sub.add_parser("connect", help="sign in to a Microsoft 365 calendar (Graph, device code)")
+    connect.add_argument("name", help="a short name, e.g. work")
+    connect.add_argument("--tenant", required=True, help="the Entra ID tenant id (or domain)")
+    connect.add_argument("--client", required=True, help="the app registration's application (client) id")
+    connect.add_argument("--busy-only", action="store_true", help="keep only when Boris is busy, never what")
     cal_sub.add_parser("list", help="connected calendars (names only)")
     cal_sub.add_parser("remove", help="forget a calendar").add_argument("name")
     cal_sub.add_parser("show", help="upcoming events").add_argument("days", type=int, nargs="?", default=7)

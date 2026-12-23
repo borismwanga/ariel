@@ -5,6 +5,9 @@ all offer one; a work calendar can be published as free/busy only (D5). An ICS a
 anything, but anyone holding it can read the calendar, so each one is a secret in secrets.env
 (`calendar-<name>`), added with `ariel calendar add NAME`.
 
+A Microsoft 365 account that can't publish outside the organisation is connected by signing in instead
+(graph.py: Microsoft Graph, Calendars.Read, `ariel calendar connect NAME`), optionally busy-only.
+
 Feeds are fetched on demand and kept for CACHE_SECONDS. Recurring events are expanded
 (recurring-ical-events, exceptions included). A feed that fails never breaks a conversation: its error is
 reported next to the events of the others.
@@ -20,6 +23,7 @@ from zoneinfo import ZoneInfo
 import icalendar
 import recurring_ical_events
 
+from ariel import graph
 from ariel.config import Settings, _read_file, read_secret, secrets_path, write_secret
 
 log = logging.getLogger(__name__)
@@ -52,9 +56,20 @@ class Event:
         return f"{when} · {self.title}{where} [{self.calendar}]"
 
 
+def sources(path=None) -> dict[str, str]:
+    """The configured calendars: name → "ics" (private address) or "graph" (Microsoft 365 sign-in)."""
+    found = {}
+    for k in _read_file(path or secrets_path()):
+        if k.startswith(PREFIX):
+            found[k[len(PREFIX):]] = "ics"
+        elif k.startswith(graph.PREFIX):
+            found[k[len(graph.PREFIX):]] = "graph"
+    return dict(sorted(found.items()))
+
+
 def names(path=None) -> list[str]:
-    """The configured calendars (names only; the addresses stay secret)."""
-    return sorted(k[len(PREFIX):] for k in _read_file(path or secrets_path()) if k.startswith(PREFIX))
+    """The configured calendars (names only; addresses and tokens stay secret)."""
+    return list(sources(path))
 
 
 def add(name: str, url: str, path=None) -> None:
@@ -69,19 +84,27 @@ def add(name: str, url: str, path=None) -> None:
 
 def remove(name: str, path=None) -> bool:
     from ariel.config import remove_secret
-    return remove_secret(PREFIX + name.strip().lower(), path)
+    name = name.strip().lower()
+    return remove_secret(PREFIX + name, path) | remove_secret(graph.PREFIX + name, path)
 
 
 class Calendars:
-    def __init__(self, settings: Settings, fetch=None):
+    def __init__(self, settings: Settings, fetch=None, graph_factory=None):
         self.settings = settings
         self.tz = ZoneInfo(settings.timezone)
         self.fetch = fetch or self._download   # name, url → bytes (replaceable in tests)
         self.cache: dict[str, tuple[float, icalendar.Calendar]] = {}
+        self.graph_factory = graph_factory or (lambda name: graph.GraphCalendar(name, self.path))
+        self.graphs: dict[str, graph.GraphCalendar] = {}
+        self.graph_cache: dict[tuple, tuple[float, list[dict]]] = {}
+
+    @property
+    def path(self):
+        return self.settings.data_dir / "secrets.env"
 
     @property
     def configured(self) -> list[str]:
-        return names(self.settings.data_dir / "secrets.env")
+        return names(self.path)
 
     def events(self, start: date, end: date) -> tuple[list[Event], dict[str, str]]:
         """Events from `start` to `end` (inclusive), all calendars, in time order; and errors per calendar."""
@@ -90,8 +113,11 @@ class Calendars:
         lo = datetime.combine(start, datetime.min.time(), self.tz)
         hi = datetime.combine(end + timedelta(days=1), datetime.min.time(), self.tz)
         found, errors = [], {}
-        for name in self.configured:
+        for name, kind in sources(self.path).items():
             try:
+                if kind == "graph":
+                    found += self._graph_events(name, lo, hi)
+                    continue
                 cal = self._calendar(name)
                 for item in recurring_ical_events.of(cal).between(lo, hi):
                     if item.name == "VEVENT" and str(item.get("STATUS", "")).upper() != "CANCELLED":
@@ -114,6 +140,36 @@ class Calendars:
         return "\n".join(lines)
 
     # helpers
+
+    def _graph_events(self, name: str, lo: datetime, hi: datetime) -> list[Event]:
+        """A Microsoft 365 calendar via Graph. Free time and cancelled meetings are left out; in busy-only
+        mode nothing but the time and the kind of busy is kept."""
+        cal = self.graphs.setdefault(name, self.graph_factory(name))
+        key = (name, lo, hi)
+        cached = self.graph_cache.get(key)
+        if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
+            items = cached[1]
+        else:
+            items = cal.events(lo, hi, self.settings.timezone)
+            self.graph_cache[key] = (time.monotonic(), items)
+        busy_only = cal.mode == "busy-only"
+        out = []
+        for item in items:
+            show = item.get("showAs", "busy")
+            if item.get("isCancelled") or show == "free":
+                continue
+            start = graph.parse_time(item["start"]["dateTime"]).replace(tzinfo=self.tz)
+            end = graph.parse_time(item["end"]["dateTime"]).replace(tzinfo=self.tz)
+            kind = {"oof": "(out of office)", "tentative": "(tentative)", "workingElsewhere": "(working elsewhere)"}
+            if busy_only:
+                title, where = kind.get(show, "(busy)"), ""
+            elif item.get("sensitivity") in ("private", "confidential"):
+                title, where = "(private)", ""
+            else:
+                title = (item.get("subject") or "").strip() or kind.get(show, "(busy)")
+                where = ((item.get("location") or {}).get("displayName") or "").strip()
+            out.append(Event(name, title, start, end, bool(item.get("isAllDay")), where))
+        return out
 
     def _calendar(self, name: str) -> icalendar.Calendar:
         cached = self.cache.get(name)

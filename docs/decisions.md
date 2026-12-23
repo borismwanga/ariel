@@ -288,8 +288,22 @@ the cloud (Boris's choice), and local engines were tested to be sure.
   - Google: *Settings → the calendar → Integrate calendar → Secret address in iCal format*.
   - Outlook.com and Microsoft 365: *Settings → Calendar → Shared calendars → Publish a calendar → ICS*.
   - A work calendar can be published as **free/busy only**, which is the D5 plan for the work account.
-- **Why not OAuth (yet):** no Google Cloud project or app registration, no browser sign-in to maintain
-  on a headless Mac, and read-only by construction. Writing events, if ever needed, will need OAuth.
+- **Why not OAuth for these:** no Google Cloud project or app registration, no browser sign-in to
+  maintain on a headless Mac, and read-only by construction. Writing events, if ever needed, will need
+  OAuth.
+- **The work account can't publish outside the organisation, so it signs in instead** (added
+  2026-12-23, `src/ariel/graph.py`):
+  - Microsoft Graph, through an **app registration in the work tenant**, set up by its IT (me), with the
+    delegated permission `Calendars.Read` only and public client flows allowed.
+  - **Device code sign-in:** Uranus shows a code and I sign in with the work account in any browser. The
+    app stays visible and revocable in Entra ID.
+  - The refresh token, which Microsoft rotates on each use, is stored in `secrets.env` as
+    `msgraph-<name>`.
+  - **Modes:** `details` (titles and locations; private events always "(private)") or `busy-only`
+    (only the times and the kind of busy, like a free/busy feed).
+  - Free time and cancelled meetings are left out.
+  - Whether work calendar content may go to a personal server and to Claude is a company-policy
+    question, mine to decide as IT. `busy-only` is the conservative choice.
 - **An ICS address is a credential** (whoever has it can read the calendar). It is stored in
   `secrets.env` as `calendar-<name>`, added with hidden input (`ariel calendar add NAME`), and never
   shown back.

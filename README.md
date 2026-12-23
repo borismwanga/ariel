@@ -36,7 +36,7 @@ across days, has opinions of her own, and knows when to stay quiet.
 | **Remember** | Learns from what I say, asks before keeping anything sensitive, keeps changes as history, never invents a shared past (M2–M3). |
 | **Keep a diary** | Each quiet conversation becomes a dated entry; "what did we talk about yesterday?" works (M4). |
 | **Track projects and tasks** | She keeps my projects (status, next step, blockers, this week's focus) and tasks up to date as I talk, and starts every conversation knowing them. All visible and editable at `/work` (V1). |
-| **Know my schedule** | Google, Outlook.com and Microsoft 365 calendars, read-only through their private iCal addresses; "help me organise tomorrow" works from the real day (D13). |
+| **Know my schedule** | Google, Outlook.com and Microsoft 365 calendars, read-only: private iCal addresses, or a Microsoft sign-in (optionally busy-only) for a work account that can't publish; "help me organise tomorrow" works from the real day (D13). |
 | **Look things up** | Web search and page reading, with sources shown under her reply (D11). |
 | **Speak and listen** | Her own designed voice, sentence by sentence as she writes; push-to-talk in any mix of FR/NL/EN (D12). |
 | **Look after herself** | Nightly: diary catch-up, encrypted backup to Sol, memory consolidation; push alert on failure (D10). |
@@ -70,6 +70,7 @@ src/ariel/
   voice.py        speaking and hearing (ElevenLabs: her voice, Scribe)
   work.py         projects, tasks and their history
   calendars.py    calendars, read-only (private ICS addresses)
+  graph.py        Microsoft 365 calendar by signing in (Graph, device code)
   nightly.py      the 03:30 job: diary, encrypted backup to Sol, consolidation
 bench/            every model choice, measured: embeddings, effort, taste tests, voice/ (tts, stt)
 deploy/           uranus/ (service, nightly job, setup, restore) · sol/ (backup receiver)

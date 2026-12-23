@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-23 (work calendar by signing in)
+- My work Microsoft 365 can't publish an ICS address outside the organisation, so it **signs in instead**
+  ([graph.py](src/ariel/graph.py), D13).
+  - Microsoft Graph with an app registration in the work tenant (delegated `Calendars.Read`, public
+    client flows).
+  - `ariel calendar connect work --tenant … --client … [--busy-only]` runs the device code sign-in:
+    Uranus shows a code, I sign in in any browser.
+  - The rotated refresh token is kept in `secrets.env` (`msgraph-work`).
+- **What Ariel sees:**
+  - `details`: titles and locations, but private events always "(private)".
+  - `busy-only`: just the times and the kind of busy (busy, tentative, out of office).
+  - Free time and cancelled meetings are left out in both modes.
+- Paging, a 10-minute cache, and a clear "sign in again" when the sign-in expires, without hiding the
+  other calendars.
+- `ariel calendar list` shows which calendars use an ICS address and which use a Microsoft sign-in.
+- Tests: 71 Python (a fake Microsoft for sign-in, rotation, paging and the modes).
+
 ## 2026-12-23 (V1 · calendars, read-only)
 - **Calendars through private iCal addresses (D13):** Google, Outlook.com, and Microsoft 365 (also as
   free/busy only).
