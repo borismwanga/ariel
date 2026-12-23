@@ -44,11 +44,12 @@ class Event:
 class Ariel:
     def __init__(self, settings: Settings, store: Store, claude: Claude, memory: Memory,
                  effort: EffortClassifier, reflector: Reflector | None = None, work: Work | None = None,
-                 calendars: Calendars | None = None):
+                 calendars: Calendars | None = None, homelab=None):
         self.settings, self.store, self.claude = settings, store, claude
         self.memory, self.effort, self.reflector = memory, effort, reflector
         self.work = work or Work(store.db)
         self.calendars = calendars
+        self.homelab = homelab  # Sol, read-only (homelab.py)
         self.initiative = None  # set by Initiative(ariel): what she already sent today goes into new conversations
         self.tz = ZoneInfo(settings.timezone)
         self.background: set[asyncio.Task] = set()
@@ -121,7 +122,8 @@ class Ariel:
             results = []
             for block in tool_uses:
                 outcome = run_tool(self.memory, block["name"], block.get("input"), conversation_id,
-                                   evidence=text, tz=self.tz, work=self.work, calendars=self.calendars)
+                                   evidence=text, tz=self.tz, work=self.work, calendars=self.calendars,
+                                   homelab=self.homelab)
                 results.append({"type": "tool_result", "tool_use_id": block["id"], "content": outcome.result,
                                 **({"is_error": True} if outcome.is_error else {})})
                 if outcome.event:

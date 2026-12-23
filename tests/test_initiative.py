@@ -103,6 +103,14 @@ def test_nudges_overdue_and_stale_focus_with_limits(settings, store, memory, mon
     assert run(p.tick(at(23, 0))) == []                      # and nothing in quiet hours
 
 
+def test_nothing_is_written_while_thebe_is_unreachable(settings, store, memory):
+    claude = Writer()
+    p = Initiative(make_ariel(settings, store, memory, claude), notify=lambda t, x: None, ready=lambda: False)
+    assert run(p.tick(at(7, 35))) == [] and claude.asks == []      # no Claude call, nothing recorded
+    p.ready = lambda: True
+    assert run(p.tick(at(7, 40)))[0]["kind"] == "brief"            # the next tick catches up
+
+
 def test_sent_today_reaches_the_next_conversation(settings, store, memory):
     p, _, _ = puck(settings, store, memory)
     run(p.tick(at(7, 45)))

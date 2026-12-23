@@ -29,8 +29,11 @@ def open_memory(settings: Settings) -> tuple[Store, Memory, Embedder]:
 def build(settings: Settings) -> tuple[Ariel, Store]:
     store, memory, embedder = open_memory(settings)
     claude = Claude(read_secret(API_KEY))
+    from zoneinfo import ZoneInfo
+
+    from ariel.homelab import Homelab
     ariel = Ariel(settings, store, claude, memory, EffortClassifier(embedder), Reflector(claude, memory),
-                  calendars=Calendars(settings))
+                  calendars=Calendars(settings), homelab=Homelab(store.db, ZoneInfo(settings.timezone)))
     return ariel, store
 
 

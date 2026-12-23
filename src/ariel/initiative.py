@@ -105,8 +105,11 @@ def language(texts: list[str]) -> str:
 
 
 class Initiative:
-    def __init__(self, ariel, notify=None):
+    def __init__(self, ariel, notify=None, ready=None):
         self.ariel = ariel
+        # Is Thebe reachable? Checked before writing anything, so an unreachable phone never costs a
+        # Claude call every 5 minutes. Tests that inject `notify` are always ready.
+        self.ready = ready or ((lambda: True) if notify else thebe_up)
         self.db: sqlite3.Connection = ariel.store.db
         self.tz = ZoneInfo(ariel.settings.timezone)
         self.notify = notify or push
@@ -262,6 +265,9 @@ class Initiative:
         and noon: a brief arriving after lunch is pointless, so a morning with Ariel down is skipped."""
         now = now or datetime.now(self.tz)
         done = []
+        if not await asyncio.to_thread(self.ready):
+            log.warning("Thebe unreachable (%s): no brief or nudge this time", NOTIFY_URL)
+            return done
         if hhmm(BRIEF_AT) <= (now.hour, now.minute) < (12, 0) and (b := await self.brief(now)):
             done.append(b)
         elif self.review_due(now) and (r := await self.review(now)):
@@ -299,6 +305,15 @@ class Initiative:
         nid = self.db.execute("INSERT INTO notifications (kind, key, title, text, at) VALUES (?, ?, ?, ?, ?)",
                               (kind, key, title, text, now.timestamp())).lastrowid
         return {"id": nid, "kind": kind, "key": key, "title": title, "text": text}
+
+
+def thebe_up() -> bool:
+    base = NOTIFY_URL.rsplit("/", 1)[0]
+    try:
+        with urllib.request.urlopen(f"{base}/v1/health", timeout=5) as r:
+            return r.status == 200
+    except Exception:
+        return False
 
 
 def push(title: str, text: str) -> None:

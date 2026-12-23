@@ -185,6 +185,27 @@ TOOLS = [
         },
     },
     {
+        "name": "homelab",
+        "description": (
+            "See Boris's home lab (Sol), read-only: what Boris's own dashboards see. status: Sol, the VMs "
+            "and PCs (running or not, CPU, uptime) and each service (up with response time, or down), right "
+            "now. alerts: what went down and came back (Uptime Kuma). updates: new container images "
+            "available (Diun). Use it for 'is everything ok?', 'what went down this week?', 'anything to "
+            "update?'. You can't start, stop or change anything: tell Boris what to do, in Orrery Control "
+            "or Portainer."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "view": {"type": "string", "enum": ["status", "alerts", "updates"]},
+                "days": {"type": "integer", "description": "For alerts and updates: how far back (1–31, default 1)."},
+            },
+            "required": ["view"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "episodes",
         "description": (
             "Read your diary: summaries of your past conversations with Boris between two dates (inclusive, "
@@ -328,11 +349,23 @@ def run_calendar(calendars, args: dict, tz) -> ToolOutcome:
 
 
 def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
-             evidence: str | None = None, tz=None, work: Work | None = None, calendars=None) -> ToolOutcome:
+             evidence: str | None = None, tz=None, work: Work | None = None, calendars=None,
+             homelab=None) -> ToolOutcome:
     if not isinstance(args, dict):
         return ToolOutcome("Invalid input: expected an object.", True, None)
     if name == "calendar":
         return run_calendar(calendars, args, tz)
+    if name == "homelab":
+        view = args.get("view")
+        if homelab is None:
+            return ToolOutcome("The home lab isn't connected on this machine.", True, None)
+        if view == "status":
+            text = homelab.status()
+        elif view in ("alerts", "updates"):
+            text = homelab.events(args.get("days") or 1, view[:-1])
+        else:
+            return ToolOutcome("Invalid input: 'view' must be status, alerts or updates.", True, None)
+        return ToolOutcome(text, False, {"action": "recalled", "query": f"home lab: {view}", "count": 1})
     if name in ("work_view", "project", "task"):
         if work is None:
             return ToolOutcome("Projects and tasks aren't available here.", True, None)

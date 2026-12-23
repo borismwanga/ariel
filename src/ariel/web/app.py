@@ -88,7 +88,16 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
                         log.info("sent %s %s", n["kind"], n["key"])
                 except Exception as e:
                     log.warning("initiative loop: %r", e)
-        tasks = [asyncio.create_task(job()) for job, on in ((diary, episodes), (puck, initiative)) if on]
+        async def lab():  # copy Sol's alerts from Thebe before its 12-hour cache forgets them
+            while True:
+                try:
+                    if (n := await asyncio.to_thread(ariel.homelab.sync)):
+                        log.info("homelab: %d new events", n)
+                except Exception as e:
+                    log.warning("homelab loop: %r", e)
+                await asyncio.sleep(INITIATIVE_CHECK)
+        tasks = [asyncio.create_task(job()) for job, on in
+                 ((diary, episodes), (puck, initiative), (lab, getattr(ariel, "homelab", None))) if on]
         yield
         for task in tasks:
             task.cancel()

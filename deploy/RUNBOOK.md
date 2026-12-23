@@ -160,6 +160,18 @@ sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp "$PY"
 launchctl kickstart -k gui/$(id -u)/lan.sol.ariel
 ```
 
+**Local Network permission** (macOS 15 and later). The service runs in the background, and macOS
+blocks background apps from the LAN until they're allowed: the router answers, but Sol and Jupiter
+give "No route to host" (`OSError 65`). Commands run over SSH aren't affected, which hides the
+problem. Without it, the phone pushes (Thebe) and the home lab tool fail; the backup still works,
+because Apple's own `ssh` is exempt.
+- On the Mac's screen (Parsec or in person): **System Settings → Privacy & Security → Local
+  Network**, turn on **Python** (or `python3.12`). If it isn't listed, restart Ariel and look for
+  the "would like to find and connect to devices on your local network" prompt on screen; allow it.
+- Restart Ariel, then check `grep -i "unreachable\|No route" ~/ariel-data/logs/ariel.log` stays
+  quiet.
+- Like the firewall exception, **check it again after Homebrew upgrades Python**.
+
 Ollama runs from the Ollama app at login. With FileVault, the unlock at boot logs in and starts it.
 
 ### Linux: systemd units
@@ -246,6 +258,7 @@ On Linux, set `ARIEL_AGE=/usr/bin/age` in both units: the nightly job defaults t
 | **Outlook.com** | outlook.com → ⚙ → Calendar → *Shared calendars* → *Publish a calendar* → "Can view all details" → **ICS** link → `ariel calendar add outlook` |
 | **Work Microsoft 365** (can't publish outside the organisation) | Entra admin center → *App registrations* → New: "Ariel (personal assistant)", **single tenant**, no redirect URI. *Authentication* → **Allow public client flows: Yes**. *API permissions* → Microsoft Graph → **Delegated → Calendars.Read** (+ admin consent if the tenant requires it). Note the **tenant id** and **client id**. Check that no Conditional Access policy blocks the device code flow. Then `ariel calendar connect work --tenant <tenant id> --client <client id> [--busy-only]`, open the link shown, enter the code, sign in. The same app registration works for a new machine: just sign in again. |
 | **Uptime Kuma** (Callisto) | HTTP monitor on `https://ariel.sol.lan/health` |
+| **Orrery Home** (Jupiter, port 3012) | the home lab tool (D15) reads its snapshot, no login. If Orrery Home moves, set `ARIEL_ORRERY_URL`. Alerts and updates are read from Thebe (`ARIEL_NTFY_BASE`, default `http://192.168.1.41:8081`), topics `sol-alerts` and `sol-updates`. |
 | **Thebe** (ntfy) | nightly failures go to topic `sol-alerts` (`ARIEL_NTFY`). The morning brief and nudges go to topic **`ariel`** (`ARIEL_NOTIFY_URL`, default `http://192.168.1.41:8081/ariel`). In the ntfy app on the phone, subscribe to `ariel` on the Thebe server. Optional settings: `ARIEL_BRIEF_TIME` (07:30), `ARIEL_REVIEW_TIME` (`sun 18:00`), `ARIEL_QUIET_HOURS` (22:00-08:00), `ARIEL_MAX_NUDGES` (3), `ARIEL_OPEN_URL`. |
 
 ## 10. Check that she's back
@@ -256,6 +269,7 @@ On Linux, set `ARIEL_AGE=/usr/bin/age` in both units: the nightly job defaults t
 - [ ] `/memory` and `/work` show the memories and projects
 - [ ] **VOICE.ON**: she speaks. **TALK**: she hears. On `/voice`, **CONVERSATION** works.
 - [ ] `uv run ariel calendar show 7` lists real events
+- [ ] ask her "is everything ok in the lab?": she lists Sol, the VMs and the services
 - [ ] `uv run ariel brief --push` reaches the phone (topic `ariel`), and tapping it opens Ariel
 - [ ] `uv run ariel backup` → stored on Sol, and a restore test from that copy passes
 - [ ] trigger the nightly job once (`launchctl kickstart …` or `systemctl start ariel-nightly`) and

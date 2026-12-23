@@ -40,6 +40,18 @@ These steps need a real terminal (`ssh -t boris@192.168.1.46 "…"`) because the
    The path contains the Python version (`Cellar/python@3.12/3.12.14`). **Redo this step after Homebrew
    upgrades Python**, or Ariel goes unreachable from other machines while still answering on the Mac
    itself.
+
+   **Local Network permission** (macOS 15 and later). The service runs in the background, and macOS
+   blocks background apps from the LAN until they're allowed: the router answers, but Sol and Jupiter
+   give "No route to host" (`OSError 65`). Commands run over SSH aren't affected, which hides the
+   problem. Without it, the phone pushes (Thebe) and the home lab tool fail; the backup still works,
+   because Apple's own `ssh` is exempt.
+   - On the Mac's screen (Parsec or in person): **System Settings → Privacy & Security → Local
+     Network**, turn on **Python** (or `python3.12`). If it isn't listed, restart Ariel and look for
+     the "would like to find and connect to devices on your local network" prompt on screen; allow it.
+   - Restart Ariel, then check `grep -i "unreachable\|No route" ~/ariel-data/logs/ariel.log` stays
+     quiet.
+   - Like the firewall exception, **check it again after Homebrew upgrades Python**.
 4. **Service:**
    ```
    mkdir -p ~/ariel-data/logs
@@ -116,6 +128,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/lan.sol.ariel.plist
 | Connect a calendar | `uv run ariel calendar add personal` (asks for the private ICS address, hidden) · `calendar list` · `calendar show 7` · `calendar remove NAME` |
 | Connect the work calendar (Microsoft 365, signing in) | `uv run ariel calendar connect work --tenant TENANT_ID --client CLIENT_ID [--busy-only]`: open the link shown, enter the code, sign in with the work account. Needs the app registration (D13). |
 | Morning brief, weekly review and nudges (D6) | run inside the service every 5 minutes. `uv run ariel brief` writes one now (shown, not pushed) · `brief --push` sends a test to the phone · `uv run ariel review` writes this week's review (shown, not pushed) · `uv run ariel nudges` lists what could be worth a nudge now (free). On the phone: subscribe to the topic **`ariel`** on Thebe. |
+| Home lab (D15) | nothing to set up. She reads Orrery Home (`http://192.168.1.41:3012/api/snapshot`) and Thebe's `sol-alerts` / `sol-updates`, and copies the alerts into her database every 5 minutes. Check: `curl -s http://192.168.1.41:3012/api/snapshot \| head -c 200` from Uranus. |
 | Diary entries now | `uv run ariel episodes` (`--quiet 0` includes conversations still going) |
 | Backup now | `uv run ariel backup` |
 | Whole nightly job now | `uv run ariel nightly`, or `launchctl kickstart gui/$(id -u)/lan.sol.ariel.nightly` |

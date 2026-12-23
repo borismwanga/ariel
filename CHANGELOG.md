@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-12-23 (home lab, read-only, D15)
+- **[homelab.py](src/ariel/homelab.py):** the new `homelab` tool. It works with no new key and only
+  makes GET requests. Three views:
+  - **status:** Sol, the VMs and PCs (running, CPU, uptime) and every service's probe, from Orrery
+    Home's snapshot.
+  - **alerts:** down and up, from Uptime Kuma through Thebe `sol-alerts`.
+  - **updates:** new images, from Diun through `sol-updates`.
+- Thebe forgets after 12 hours, so the server copies both topics into `homelab_events` every
+  5 minutes: weeks of history.
+- She says when Orrery can't see a source (right now: Kuma off, Portainer no signal) instead of
+  concluding all is fine.
+- `capabilities.md` explains the lab, its solar-system names, and that she can't change anything.
+- Live: « Tout va bien dans le homelab ? » She checked all three views. She noted that Sol and the VMs
+  restarted that morning, her own Kuma "Ariel Up" at 17:23, and the Dozzle and ntfy updates, and
+  said what Orrery couldn't see.
+- **Found while deploying:** macOS **Local Network privacy** blocks the background service from Sol and
+  Jupiter (only the router answers), while SSH sessions are unaffected. Until Python is allowed in
+  System Settings → Privacy & Security → Local Network, the phone pushes and the home lab tool fail
+  from the service. Now documented as a setup step in the deploy guide and the runbook.
+- **Initiative checks Thebe first:** if it's unreachable, nothing is written, so a blocked phone never
+  costs a Claude call every 5 minutes.
+- Uranus was off from 20 to 23 December, so the nightly job didn't run. A backup was taken by hand
+  (`ariel-2026-12-23-2312`, on Sol).
+- Tests: 101 Python.
+
 ## 2026-12-23 (weekly review; reading how she is made)
 - **Weekly review (D6):** Sunday from 18:00 until quiet hours, once a week, pushed to the phone. It's
   built from facts:

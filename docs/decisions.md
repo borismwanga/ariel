@@ -207,6 +207,24 @@ Proposed defaults, to tune with use:
   code.
 - `about_me` stays as the quick way to read the four main docs.
 
+## D15 · The home lab, read-only, through what already exists
+**Decided 2026-12-23** (V1, `src/ariel/homelab.py`).
+
+- **Sources:**
+  - **Orrery Home's snapshot** (`http://192.168.1.41:3012/api/snapshot`): display only, no login. Sol,
+    the VMs and PCs, and every service's probe.
+  - **Thebe** topics `sol-alerts` (Uptime Kuma) and `sol-updates` (Diun).
+- **No new key, no new access:** Ariel sees exactly what the dashboards show, through GET requests only.
+  Proxmox, Portainer and Orrery Control's actions stay out of reach.
+- **History:** Thebe keeps messages 12 hours, so the server copies them every 5 minutes into
+  `homelab_events` (kept once by ntfy id, and in the nightly backup). That answers "what went down this
+  week?" (up to 31 days at a time).
+- **Honesty:** when Orrery reports a source it can't see (on 2026-12-23: Kuma off, Portainer no
+  signal), Ariel says so instead of concluding that everything is fine.
+- **Not now:** memory and storage figures (Orrery Home currently sends 0) and container lists. If
+  needed, the next step is a direct **read-only** Proxmox token (`ariel@pve`, PVEAuditor), like
+  Homepage's and Orrery's.
+
 ## D8 · Conversation model: Sonnet 5.5
 **Decided 2026-12-19.** Ariel talks on **Claude Sonnet 5.5** (`low` effort). THINK.DEEP sends a single
 turn to Opus 5.5 at `medium`.
