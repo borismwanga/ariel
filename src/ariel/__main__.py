@@ -224,6 +224,7 @@ def main() -> None:
     ep.add_argument("--quiet", type=int, default=30, help="minutes of silence before a conversation counts (default 30)")
     br = sub.add_parser("brief", help="this morning's brief, written now (shown, not pushed)")
     br.add_argument("--push", action="store_true", help="also push it to the phone (a test; not the morning's)")
+    sub.add_parser("review", help="this week's review, written now (shown, not pushed)")
     sub.add_parser("nudges", help="what could be worth a nudge right now (no message, no cost)")
     sub.add_parser("nightly", help="episodes, encrypted backup to Sol, consolidation (launchd runs it at 03:30)")
     sub.add_parser("backup", help="encrypted backup to Sol, now")
@@ -246,14 +247,17 @@ def main() -> None:
         ariel, _ = build(settings)
         for mid in asyncio.run(diary(ariel).run_due(quiet=args.quiet * 60)):
             print(describe(ariel.memory.get(mid)))
-    elif args.command in ("brief", "nudges"):
+    elif args.command in ("brief", "review", "nudges"):
         from datetime import datetime
 
         from ariel.initiative import Initiative
         ariel, _ = build(settings)
         puck = Initiative(ariel)
         now = datetime.now(puck.tz)
-        if args.command == "nudges":
+        if args.command == "review":
+            sent = asyncio.run(puck.review(now, asked=True))
+            print(sent["text"] if sent else "Ariel had nothing to say.")
+        elif args.command == "nudges":
             print("\n".join(f"{r.key}: {r.text}" for r in puck.reasons(now)) or "Nothing worth a nudge now.")
         else:
             sent = asyncio.run(puck.brief(now, asked=not args.push, test=args.push))

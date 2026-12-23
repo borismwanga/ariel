@@ -115,7 +115,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/lan.sol.ariel.plist
 | Calibrate effort and search | `uv run python bench/effort.py` (free) |
 | Connect a calendar | `uv run ariel calendar add personal` (asks for the private ICS address, hidden) · `calendar list` · `calendar show 7` · `calendar remove NAME` |
 | Connect the work calendar (Microsoft 365, signing in) | `uv run ariel calendar connect work --tenant TENANT_ID --client CLIENT_ID [--busy-only]`: open the link shown, enter the code, sign in with the work account. Needs the app registration (D13). |
-| Morning brief and nudges (D6) | run inside the service every 5 minutes. `uv run ariel brief` writes one now (shown, not pushed) · `brief --push` sends a test to the phone · `uv run ariel nudges` lists what could be worth a nudge now (free). On the phone: subscribe to the topic **`ariel`** on Thebe. |
+| Morning brief, weekly review and nudges (D6) | run inside the service every 5 minutes. `uv run ariel brief` writes one now (shown, not pushed) · `brief --push` sends a test to the phone · `uv run ariel review` writes this week's review (shown, not pushed) · `uv run ariel nudges` lists what could be worth a nudge now (free). On the phone: subscribe to the topic **`ariel`** on Thebe. |
 | Diary entries now | `uv run ariel episodes` (`--quiet 0` includes conversations still going) |
 | Backup now | `uv run ariel backup` |
 | Whole nightly job now | `uv run ariel nightly`, or `launchctl kickstart gui/$(id -u)/lan.sol.ariel.nightly` |

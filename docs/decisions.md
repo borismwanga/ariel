@@ -185,7 +185,27 @@ Proposed defaults, to tune with use:
 - **Delivery:** Thebe topic `ariel` (`ARIEL_NOTIFY_URL`), tapping opens `https://ariel.sol.lan`.
   Thebe forwards only a message id upstream for Apple's push, so the text stays home.
 - **Cost:** one Sonnet call per brief and per considered nudge, about $0.01 each.
-- The weekly review isn't built yet.
+- **The weekly review** (built the same day): Sunday from 18:00 (`ARIEL_REVIEW_TIME`, e.g. `sun 18:00`)
+  until quiet hours, once per ISO week. Ariel gets facts, not a judgement: tasks done in the last 7 days,
+  project notes, active projects and how long since they moved, tasks due in the next 7 days, next week's
+  calendar, and this week's diary entries (only those that may travel, as in the system prompt).
+
+## D14 · Ariel can read how she is made
+**Decided 2026-12-23**, at Boris's request ("give her read access of how she is made").
+
+- **The `my_code` tool reads her whole repository**, read-only: list, read (with line numbers, in
+  pieces of 24,000 characters), search (a word or regex, file:line).
+- **Limits in code** (`src/ariel/selfcode.py`):
+  - only `src`, `persona`, `docs`, `deploy`, `tests`, `bench`, plus README, CHANGELOG and pyproject;
+  - no hidden folders, caches or environments, and no file whose name looks like a secret (`.env`,
+    key, token, credential, identity);
+  - text files only, never a write.
+- Her secrets and memories aren't in the repository (`~/ariel-data`), so the tool can't reach them.
+  Path tricks (`../`) are refused.
+- **Why:** she explains herself from the source instead of guessing, and can point at the exact file
+  when Boris wants to change something. She still can't change herself: Boris edits the bible and the
+  code.
+- `about_me` stays as the quick way to read the four main docs.
 
 ## D8 · Conversation model: Sonnet 5.5
 **Decided 2026-12-19.** Ariel talks on **Claude Sonnet 5.5** (`low` effort). THINK.DEEP sends a single

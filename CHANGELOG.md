@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2026-12-23 (weekly review; reading how she is made)
+- **Weekly review (D6):** Sunday from 18:00 until quiet hours, once a week, pushed to the phone. It's
+  built from facts:
+  - tasks done in the last 7 days and project notes;
+  - active projects and how long since they moved;
+  - what's due and next week's calendar;
+  - this week's diary entries (only those allowed to travel).
+
+  `ariel review` writes one now (shown, not pushed). Live: the first one, in French, credited the
+  week (her installation, choosing her voice), named what was left open, and looked ahead to Christmas
+  Eve.
+- **Ariel can read how she is made (D14):** the new `my_code` tool lists, reads and searches her whole
+  repository (code, character bible, docs, deploy, tests), read-only
+  ([selfcode.py](src/ariel/selfcode.py)).
+  - Limited to the repository's own folders: no hidden or secret-looking files, no `../`, never a write.
+  - Live: asked how she decides to send a notification, she searched, read `initiative.py`, and
+    explained the order, reasons, limits and privacy correctly.
+- `capabilities.md`, D6, D14, README, deploy guide and runbook updated. Tests: 95 Python.
+
 ## 2026-12-23 (initiative: morning brief and nudges, D6)
 - **[initiative.py](src/ariel/initiative.py) (Puck).** Ariel now speaks first, on the phone through
   Thebe (topic `ariel`); tapping the notification opens her.

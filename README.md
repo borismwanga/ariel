@@ -36,7 +36,8 @@ across days, has opinions of her own, and knows when to stay quiet.
 | **Remember** | Learns from what I say, asks before keeping anything sensitive, keeps changes as history, never invents a shared past (M2–M3). |
 | **Keep a diary** | Each quiet conversation becomes a dated entry; "what did we talk about yesterday?" works (M4). |
 | **Track projects and tasks** | She keeps my projects (status, next step, blockers, this week's focus) and tasks up to date as I talk, and starts every conversation knowing them. All visible and editable at `/work` (V1). |
-| **Take initiative** | A morning brief on the phone, and up to 3 nudges a day with a reason (an overdue task, a stalled focus project, an appointment soon); quiet hours respected, and she can decide it isn't worth it (D6). |
+| **Take initiative** | A morning brief on the phone, a weekly review on Sunday evening, and up to 3 nudges a day with a reason (an overdue task, a stalled focus project, an appointment soon); quiet hours respected, and she can decide it isn't worth it (D6). |
+| **Know how she's made** | Reads her own repository (code, character, docs, deploy, tests), read-only, and explains herself from the source (D14). |
 | **Know my schedule** | Google, Outlook.com and Microsoft 365 calendars, read-only: private iCal addresses, or a Microsoft sign-in (optionally busy-only) for a work account that can't publish; "help me organise tomorrow" works from the real day (D13). |
 | **Look things up** | Web search and page reading, with sources shown under her reply (D11). |
 | **Speak and listen** | Her own designed voice, sentence by sentence as she writes; push-to-talk in any mix of FR/NL/EN (D12). |
@@ -73,7 +74,8 @@ src/ariel/
   work.py         projects, tasks and their history
   calendars.py    calendars, read-only (private ICS addresses)
   graph.py        Microsoft 365 calendar by signing in (Graph, device code)
-  initiative.py   morning brief and nudges to the phone through Thebe (D6)
+  initiative.py   morning brief, weekly review and nudges to the phone through Thebe (D6)
+  selfcode.py     reading her own repository, read-only (my_code tool, D14)
   nightly.py      the 03:30 job: diary, encrypted backup to Sol, consolidation
 bench/            every model choice, measured: embeddings, effort, taste tests, voice/ (tts, stt)
 deploy/           uranus/ (service, nightly job, setup, restore) · sol/ (backup receiver)

@@ -154,3 +154,23 @@ def test_soon_appointment_reason(settings, store, memory):
     reasons = p.reasons(at(10, 15))
     assert [r.text.split('"')[1] for r in reasons] == ["Dentist"] and "Rue Haute" in reasons[0].text
     assert reasons[0].key.startswith("soon:")
+
+
+def test_weekly_review_sunday_evening_once(settings, store, memory):
+    p, claude, pushed = puck(settings, store, memory, answers=["Quite a week."])
+    work = p.ariel.work
+    pid = work.create_project("Homelab", focus=True, next_step="flash the router")
+    tid = work.add_task("Replace the UPS battery", project="Homelab")
+    work.update_task(tid, status="done")
+    work.add_task("Renew the domain", due="2026-12-29")
+    sunday = datetime(2026, 12, 27, 18, 5, tzinfo=TZ)
+    assert not p.review_due(sunday.replace(hour=17)) and not p.review_due(datetime(2026, 12, 26, 18, 5, tzinfo=TZ))
+    assert not p.review_due(sunday.replace(hour=22, minute=30))   # quiet hours
+    facts = p.week_facts(sunday)
+    assert "Done this week: Replace the UPS battery (Homelab)" in facts
+    assert f"p{pid} Homelab (focus)" in facts and "flash the router" in facts and "Renew the domain (due 2026-12-29)" in facts
+    sent = run(p.tick(sunday))
+    assert [n["kind"] for n in sent] == ["review"] and pushed == [("Ariel · your week", "Quite a week.")]
+    assert "Done this week" in claude.asks[0]["prompt"]
+    assert run(p.tick(sunday.replace(minute=30))) == [] or pushed[1:] == []   # not twice (nudges aside)
+    assert sum(t == "Ariel · your week" for t, _ in pushed) == 1

@@ -1,5 +1,6 @@
-"""Puck: Ariel's initiative (D6). A morning brief, and a few well-timed nudges during the day, pushed to
-Boris's phone through Thebe (ntfy). Tapping a notification opens Ariel.
+"""Puck: Ariel's initiative (D6). A morning brief, a few well-timed nudges during the day, and a weekly
+review on Sunday evening, pushed to Boris's phone through Thebe (ntfy). Tapping a notification opens
+Ariel.
 
 Code decides when and whether there is a reason (deterministic, testable); Ariel writes the words in her
 own voice, and may decide a nudge isn't worth sending. Hard limits, in code: at most MAX_NUDGES a day,
@@ -28,6 +29,8 @@ NOTIFY_URL = os.environ.get("ARIEL_NOTIFY_URL", "http://192.168.1.41:8081/ariel"
 OPEN_URL = os.environ.get("ARIEL_OPEN_URL", "https://ariel.sol.lan")
 BRIEF_AT = os.environ.get("ARIEL_BRIEF_TIME", "07:30")
 QUIET = os.environ.get("ARIEL_QUIET_HOURS", "22:00-08:00")
+REVIEW_AT = os.environ.get("ARIEL_REVIEW_TIME", "sun 18:00")   # day and time; goes out until quiet hours
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 MAX_NUDGES = int(os.environ.get("ARIEL_MAX_NUDGES", "3"))
 STALE_DAYS = 5          # a focus project untouched this long is worth a word
 SOON_MINUTES = (30, 75)  # an appointment starting in this window gets a heads-up
@@ -35,7 +38,7 @@ SOON_MINUTES = (30, 75)  # an appointment starting in this window gets a heads-u
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS notifications (
     id    INTEGER PRIMARY KEY,
-    kind  TEXT NOT NULL,      -- brief, nudge, skipped (a nudge Ariel chose not to send), brief-asked
+    kind  TEXT NOT NULL,      -- brief, nudge, review, skipped (Ariel chose not to send), *-asked
     key   TEXT NOT NULL,      -- what it was about: brief:2026-12-24, overdue:t12, … (never sent twice)
     title TEXT NOT NULL,
     text  TEXT NOT NULL,
@@ -55,6 +58,15 @@ Reason: {reason}
 Write one short notification (at most 2 sentences, under 220 characters, plain text) that says why now,
 in your own voice, kind and not naggy. If, knowing Boris, this isn't worth interrupting for right now,
 answer exactly SKIP. Language: {language}. Now: {now}."""
+
+REVIEW_ASK = """[Weekly review, written by you for Boris's phone. Not a conversation: nobody asked yet.]
+Look back at the week and ahead to the next one, from the facts below and what you know of Boris: what
+got done (credit it, briefly), what moved and what stalled, and the one or two things that matter most
+next week (deadlines, a crowded day, a focus project that needs a step). Honest and warm, not a report.
+Plain text, no markdown or symbols, at most 8 short lines, under 1000 characters. If the week was empty,
+say so kindly in two lines. Language: {language}. Today is {today}.
+
+{facts}"""
 
 WORDS = {
     "French": {"je", "tu", "est", "pas", "que", "les", "une", "des", "pour", "avec", "moi", "c'est", "mais", "oui"},
@@ -168,6 +180,64 @@ class Initiative:
             return self.record("brief-asked", f"asked:{now.timestamp()}", "Ariel", text, now)
         return self.send("brief", key, f"Ariel · {now:%A %d %B}", text, now)
 
+    def review_due(self, now: datetime) -> bool:
+        day, at = REVIEW_AT.split()
+        return (DAYS[now.weekday()] == day.lower()[:3] and (now.hour, now.minute) >= hhmm(at)
+                and not quiet(now))
+
+    def week_facts(self, now: datetime) -> str:
+        """What happened in the last 7 days and what's coming in the next 7: facts, not judgements."""
+        since, today = now.timestamp() - 7 * 86400, now.date()
+        db, out = self.db, []
+        done = db.execute("SELECT t.title, p.name AS project FROM tasks t LEFT JOIN projects p ON p.id = t.project_id"
+                          " WHERE t.status = 'done' AND t.done_at >= ? ORDER BY t.done_at", (since,)).fetchall()
+        out.append("Done this week: " + ("; ".join(f"{r['title']}" + (f" ({r['project']})" if r["project"] else "")
+                                                   for r in done) or "nothing marked done"))
+        moves = db.execute("SELECT p.name, l.kind, l.text FROM project_log l JOIN projects p ON p.id = l.project_id"
+                           " WHERE l.at >= ? AND l.kind != 'task' ORDER BY l.at", (since,)).fetchall()
+        if moves:
+            out.append("Project notes this week: " + "; ".join(f"{r['name']} [{r['kind']}] {r['text']}" for r in moves))
+        work = self.ariel.work
+        for p in work.projects(("active",)):
+            idle = int((now.timestamp() - p["updated_at"]) / 86400)
+            out.append(f"Active project p{p['id']} {p['name']}" + (" (focus)" if p["focus"] else "")
+                       + f": last moved {idle} days ago" + (f"; next step: {p['next_step']}" if p["next_step"] else "")
+                       + (f"; blocked by: {p['blockers']}" if p["blockers"] else "")
+                       + (f"; due {p['due']}" if p["due"] else ""))
+        ahead = work.tasks(due_before=(today + timedelta(days=7)).isoformat())
+        if ahead:
+            out.append("Open tasks due by next week: " + "; ".join(
+                f"{t['title']} (due {t['due']}" + (", overdue)" if t["due"] < today.isoformat() else ")") for t in ahead))
+        cal = self.ariel.calendars
+        if cal and cal.configured:
+            events, errors = cal.events(today + timedelta(days=1), today + timedelta(days=7))
+            if events:
+                out.append("Calendar next week: " + "; ".join(e.describe(self.tz, today) for e in events[:40]))
+            if errors:
+                out.append("Calendars not readable right now: " + ", ".join(errors))
+        from ariel.memory.memories import PROFILE_TRAVELS, sql_in  # same travel rules as the system prompt
+        diary = db.execute("SELECT content FROM memories WHERE kind = 'episodic' AND status = 'active'"
+                           f" AND source LIKE 'episode:%' AND sensitivity IN {sql_in(PROFILE_TRAVELS)}"
+                           " AND valid_from >= ? ORDER BY valid_from", (since,)).fetchall()
+        if diary:
+            out.append("Your diary of this week's conversations: " + " | ".join(r["content"] for r in diary))
+        return "\n".join(f"- {line}" for line in out)
+
+    async def review(self, now: datetime, asked: bool = False) -> dict | None:
+        """The weekly review, once a week, pushed. `asked` (`ariel review`): shown, not pushed."""
+        key = f"review:{now.isocalendar()[0]}-W{now.isocalendar()[1]}"
+        if not asked and self.was_sent(key):
+            return None
+        facts = await asyncio.to_thread(self.week_facts, now)
+        text = await self.write(REVIEW_ASK.format(language=self.language(), today=f"{now:%A %d %B %Y}", facts=facts))
+        if not text or text.upper().startswith("SKIP"):
+            if not asked:
+                self.record("skipped", key, "", "", now)
+            return None
+        if asked:
+            return self.record("review-asked", f"asked:{now.timestamp()}", "Ariel", text, now)
+        return self.send("review", key, "Ariel · your week", text, now)
+
     async def nudge(self, now: datetime) -> dict | None:
         if quiet(now):
             return None
@@ -186,13 +256,16 @@ class Initiative:
         return None
 
     async def tick(self, now: datetime | None = None) -> list[dict]:
-        """Called every few minutes by the server: the brief when it's time, then maybe one nudge.
+        """Called every few minutes by the server: the brief or the weekly review when it's time, else
+        maybe one nudge.
         The brief is expected, so quiet hours don't apply to it; but it only goes out between BRIEF_AT
         and noon: a brief arriving after lunch is pointless, so a morning with Ariel down is skipped."""
         now = now or datetime.now(self.tz)
         done = []
         if hhmm(BRIEF_AT) <= (now.hour, now.minute) < (12, 0) and (b := await self.brief(now)):
             done.append(b)
+        elif self.review_due(now) and (r := await self.review(now)):
+            done.append(r)
         elif (n := await self.nudge(now)):
             done.append(n)
         return done

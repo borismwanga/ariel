@@ -12,7 +12,7 @@ Ollama 0.40.25).
 
 | Part | Where it lives | Comes back from |
 |---|---|---|
-| Code, character, docs | GitHub `borismwanga/ariel` | `git clone` |
+| Code, character, docs | GitHub `borismwanga/ariel` | `git clone`. Ariel reads this copy of herself (`my_code`, D14), so the repository must sit at `~/ariel` next to the running code. |
 | **Her memory**: conversations, memories, diary, projects, tasks | `~/ariel-data/ariel.db` (one SQLite file) | **the nightly backup on Sol** (step 4) |
 | **Secrets** | `~/ariel-data/secrets.env` (mode 600; never backed up, never in git) | re-entered by hand (step 5) |
 | Backup decryption key | **Earth** `C:\Users\boris\.ariel\backup-identity.txt` + password manager | you |
@@ -246,7 +246,7 @@ On Linux, set `ARIEL_AGE=/usr/bin/age` in both units: the nightly job defaults t
 | **Outlook.com** | outlook.com → ⚙ → Calendar → *Shared calendars* → *Publish a calendar* → "Can view all details" → **ICS** link → `ariel calendar add outlook` |
 | **Work Microsoft 365** (can't publish outside the organisation) | Entra admin center → *App registrations* → New: "Ariel (personal assistant)", **single tenant**, no redirect URI. *Authentication* → **Allow public client flows: Yes**. *API permissions* → Microsoft Graph → **Delegated → Calendars.Read** (+ admin consent if the tenant requires it). Note the **tenant id** and **client id**. Check that no Conditional Access policy blocks the device code flow. Then `ariel calendar connect work --tenant <tenant id> --client <client id> [--busy-only]`, open the link shown, enter the code, sign in. The same app registration works for a new machine: just sign in again. |
 | **Uptime Kuma** (Callisto) | HTTP monitor on `https://ariel.sol.lan/health` |
-| **Thebe** (ntfy) | nightly failures go to topic `sol-alerts` (`ARIEL_NTFY`). The morning brief and nudges go to topic **`ariel`** (`ARIEL_NOTIFY_URL`, default `http://192.168.1.41:8081/ariel`). In the ntfy app on the phone, subscribe to `ariel` on the Thebe server. Optional settings: `ARIEL_BRIEF_TIME` (07:30), `ARIEL_QUIET_HOURS` (22:00-08:00), `ARIEL_MAX_NUDGES` (3), `ARIEL_OPEN_URL`. |
+| **Thebe** (ntfy) | nightly failures go to topic `sol-alerts` (`ARIEL_NTFY`). The morning brief and nudges go to topic **`ariel`** (`ARIEL_NOTIFY_URL`, default `http://192.168.1.41:8081/ariel`). In the ntfy app on the phone, subscribe to `ariel` on the Thebe server. Optional settings: `ARIEL_BRIEF_TIME` (07:30), `ARIEL_REVIEW_TIME` (`sun 18:00`), `ARIEL_QUIET_HOURS` (22:00-08:00), `ARIEL_MAX_NUDGES` (3), `ARIEL_OPEN_URL`. |
 
 ## 10. Check that she's back
 

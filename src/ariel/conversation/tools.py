@@ -163,6 +163,28 @@ TOOLS = [
         },
     },
     {
+        "name": "my_code",
+        "description": (
+            "Read how you are made: your own repository (code, character bible, docs, deploy, tests), "
+            "read-only. list: every file; read: one file with line numbers (long files continue with "
+            "start_line); search: a word, phrase or regex across all of them, with file:line. Use it when "
+            "Boris asks how something in you works, or before saying what you can or can't do in detail. "
+            "Quote what you find; don't guess at code you haven't read."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "read", "search"]},
+                "path": {"type": "string", "description": "For read: a path from list, e.g. src/ariel/initiative.py"},
+                "start_line": {"type": "integer", "description": "For read: the first line (default 1)."},
+                "query": {"type": "string", "description": "For search."},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "episodes",
         "description": (
             "Read your diary: summaries of your past conversations with Boris between two dates (inclusive, "
@@ -326,6 +348,21 @@ def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
             return ToolOutcome(f"Your {part} documentation isn't available on this machine.", True, None)
         cut = "\n\n[… shortened]" if len(text) > limit else ""
         return ToolOutcome(text[:limit] + cut, False, {"action": "recalled", "query": f"about me: {part}", "count": 1})
+    if name == "my_code":
+        from ariel import selfcode
+        action, what = args.get("action"), args.get("path") or args.get("query") or "files"
+        try:
+            if action == "list":
+                text = selfcode.listing()
+            elif action == "read":
+                text = selfcode.read(args.get("path", ""), args.get("start_line") or 1)
+            elif action == "search":
+                text = selfcode.search(args.get("query", ""))
+            else:
+                return ToolOutcome("Invalid input: 'action' must be list, read or search.", True, None)
+        except (selfcode.CodeError, OSError) as e:
+            return ToolOutcome(str(e), True, None)
+        return ToolOutcome(text, False, {"action": "recalled", "query": f"my code: {what}", "count": 1})
     if name == "episodes":
         try:
             start, end = date.fromisoformat(args.get("start", "")), date.fromisoformat(args.get("end", ""))
