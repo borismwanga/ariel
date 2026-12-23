@@ -49,6 +49,7 @@ class Ariel:
         self.memory, self.effort, self.reflector = memory, effort, reflector
         self.work = work or Work(store.db)
         self.calendars = calendars
+        self.initiative = None  # set by Initiative(ariel): what she already sent today goes into new conversations
         self.tz = ZoneInfo(settings.timezone)
         self.background: set[asyncio.Task] = set()
 
@@ -71,8 +72,9 @@ class Ariel:
         if system is None:
             today = datetime.now(self.tz).date()
             agenda = await asyncio.to_thread(self.calendars.summary, today) if self.calendars else ""
+            told = self.initiative.today_text(datetime.now(self.tz)) if self.initiative else ""
             system = system_blocks(s.persona_dir, self.memory.profile(), self.memory.recent_episodes(),
-                                   "\n\n".join(x for x in (self.work.summary(today), agenda) if x))
+                                   "\n\n".join(x for x in (self.work.summary(today), agenda, told) if x))
             self.store.freeze_system(conversation_id, system)
 
         level, reason = await asyncio.to_thread(self.effort.classify, text)

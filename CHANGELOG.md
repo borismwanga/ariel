@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-23 (initiative: morning brief and nudges, D6)
+- **[initiative.py](src/ariel/initiative.py) (Puck).** Ariel now speaks first, on the phone through
+  Thebe (topic `ariel`); tapping the notification opens her.
+  - **Morning brief**, once, from 07:30 until noon: today's calendar, what's due, the week's focus, in
+    her voice, in the language I've been using.
+  - **Nudges**, at most 3 a day and never 22:00–08:00. Code finds the reason (an overdue task, a task due
+    today after 15:00, a focus project untouched for 5 days, an appointment in 30–75 minutes). She
+    writes it, or answers SKIP; nothing is asked or sent twice.
+  - What she sent today goes into the next conversation's system prompt, so she knows what she told me.
+- Commands: `ariel brief` (one now, shown) · `brief --push` (a test to the phone) · `ariel nudges`
+  (the current reasons, free).
+- `capabilities.md`: she knows about her initiative and its limits. D6 updated; deploy guide and
+  runbook have the topic, the phone subscription and the settings.
+- Tests: 81 Python. Live: the first brief came out in French, with an empty day and a thought for the
+  next day's Christmas Eve.
+
 ## 2026-12-23 (runbook)
 - **[deploy/RUNBOOK.md](deploy/RUNBOOK.md): rebuild or migrate Ariel from a blank machine.** Checked
   against the running Uranus. It covers:

@@ -168,6 +168,25 @@ Proposed defaults, to tune with use:
 - Each nudge must say *why now*.
 - Phone notifications go through **Thebe** (ntfy), which already exists on Jupiter.
 
+**Built 2026-12-23** (`src/ariel/initiative.py`, codename Puck):
+- **Code decides when, Ariel decides the words.** Reasons are computed, not guessed: an overdue task
+  (once a day), a task due today after 15:00, a focus project untouched for 5 days (once a week), an
+  appointment starting in 30–75 minutes. Ariel writes each one with her full character and memory, or
+  answers SKIP; a declined reason isn't asked again.
+- **Limits in code:** at most 3 nudges a day (`ARIEL_MAX_NUDGES`), none in quiet hours
+  (`ARIEL_QUIET_HOURS`, 22:00–08:00), never the same reason twice.
+- **The brief** goes out once, between 07:30 (`ARIEL_BRIEF_TIME`) and noon. If Ariel was down all
+  morning it's skipped: a brief at 15:00 is noise. Quiet hours don't apply to it, because it is
+  expected.
+- **Language:** whichever Boris has written in most lately (French, Dutch, English), English when unclear
+  (D2).
+- **Everything sent is kept** (`notifications` table, so it's in the backup). A new conversation's
+  system prompt lists what she already sent today.
+- **Delivery:** Thebe topic `ariel` (`ARIEL_NOTIFY_URL`), tapping opens `https://ariel.sol.lan`.
+  Thebe forwards only a message id upstream for Apple's push, so the text stays home.
+- **Cost:** one Sonnet call per brief and per considered nudge, about $0.01 each.
+- The weekly review isn't built yet.
+
 ## D8 · Conversation model: Sonnet 5.5
 **Decided 2026-12-19.** Ariel talks on **Claude Sonnet 5.5** (`low` effort). THINK.DEEP sends a single
 turn to Opus 5.5 at `medium`.

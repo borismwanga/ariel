@@ -92,8 +92,9 @@ def serve(settings: Settings) -> None:
     password_hash = read_secret(LOGIN_HASH)
     if not password_hash:
         sys.exit("No login password set. Run: ariel set-password")
+    from ariel.initiative import Initiative
     ariel, store = build(settings)
-    uvicorn.run(create_app(ariel, store, password_hash, diary(ariel)), host=settings.host,
+    uvicorn.run(create_app(ariel, store, password_hash, diary(ariel), Initiative(ariel)), host=settings.host,
                 port=settings.port, proxy_headers=True, forwarded_allow_ips="*")
 
 
@@ -221,6 +222,9 @@ def main() -> None:
     cal_sub.add_parser("show", help="upcoming events").add_argument("days", type=int, nargs="?", default=7)
     ep = sub.add_parser("episodes", help="write diary entries for quiet conversations now")
     ep.add_argument("--quiet", type=int, default=30, help="minutes of silence before a conversation counts (default 30)")
+    br = sub.add_parser("brief", help="this morning's brief, written now (shown, not pushed)")
+    br.add_argument("--push", action="store_true", help="also push it to the phone (a test; not the morning's)")
+    sub.add_parser("nudges", help="what could be worth a nudge right now (no message, no cost)")
     sub.add_parser("nightly", help="episodes, encrypted backup to Sol, consolidation (launchd runs it at 03:30)")
     sub.add_parser("backup", help="encrypted backup to Sol, now")
     sub.add_parser("set-key", help="store the Anthropic API key")
@@ -242,6 +246,18 @@ def main() -> None:
         ariel, _ = build(settings)
         for mid in asyncio.run(diary(ariel).run_due(quiet=args.quiet * 60)):
             print(describe(ariel.memory.get(mid)))
+    elif args.command in ("brief", "nudges"):
+        from datetime import datetime
+
+        from ariel.initiative import Initiative
+        ariel, _ = build(settings)
+        puck = Initiative(ariel)
+        now = datetime.now(puck.tz)
+        if args.command == "nudges":
+            print("\n".join(f"{r.key}: {r.text}" for r in puck.reasons(now)) or "Nothing worth a nudge now.")
+        else:
+            sent = asyncio.run(puck.brief(now, asked=not args.push, test=args.push))
+            print(sent["text"] if sent else "Ariel had nothing to say.")
     elif args.command in ("nightly", "backup"):
         import json
 

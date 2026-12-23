@@ -36,6 +36,17 @@ class Claude:
         # api_key None lets the SDK use ANTHROPIC_API_KEY or an `ant auth login` profile.
         self.client = anthropic.AsyncAnthropic(api_key=api_key)
 
+    async def complete(self, model: str, effort: str, system: list[dict], prompt: str) -> str:
+        """One short reply with Ariel's full system prompt and no conversation (briefs, nudges)."""
+        extra = {"betas": [FALLBACK_BETA], "fallbacks": "default"} if model in MODELS_WITH_FALLBACK else {}
+        response = await self.client.beta.messages.create(
+            model=model, max_tokens=2000, system=system,
+            messages=[{"role": "user", "content": prompt}],
+            output_config={"effort": effort}, **extra)
+        if response.stop_reason == "refusal":
+            return "SKIP"
+        return "".join(b.text for b in response.content if b.type == "text")
+
     async def structured(self, model: str, effort: str, system: str, prompt: str,
                          schema: dict) -> tuple[dict | None, dict]:
         """One background call whose answer must match a JSON schema. Returns (data or None, usage)."""

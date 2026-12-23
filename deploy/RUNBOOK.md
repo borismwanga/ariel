@@ -246,7 +246,7 @@ On Linux, set `ARIEL_AGE=/usr/bin/age` in both units: the nightly job defaults t
 | **Outlook.com** | outlook.com → ⚙ → Calendar → *Shared calendars* → *Publish a calendar* → "Can view all details" → **ICS** link → `ariel calendar add outlook` |
 | **Work Microsoft 365** (can't publish outside the organisation) | Entra admin center → *App registrations* → New: "Ariel (personal assistant)", **single tenant**, no redirect URI. *Authentication* → **Allow public client flows: Yes**. *API permissions* → Microsoft Graph → **Delegated → Calendars.Read** (+ admin consent if the tenant requires it). Note the **tenant id** and **client id**. Check that no Conditional Access policy blocks the device code flow. Then `ariel calendar connect work --tenant <tenant id> --client <client id> [--busy-only]`, open the link shown, enter the code, sign in. The same app registration works for a new machine: just sign in again. |
 | **Uptime Kuma** (Callisto) | HTTP monitor on `https://ariel.sol.lan/health` |
-| **Thebe** (ntfy) | nightly failures go to topic `sol-alerts` (`ARIEL_NTFY`) |
+| **Thebe** (ntfy) | nightly failures go to topic `sol-alerts` (`ARIEL_NTFY`). The morning brief and nudges go to topic **`ariel`** (`ARIEL_NOTIFY_URL`, default `http://192.168.1.41:8081/ariel`). In the ntfy app on the phone, subscribe to `ariel` on the Thebe server. Optional settings: `ARIEL_BRIEF_TIME` (07:30), `ARIEL_QUIET_HOURS` (22:00-08:00), `ARIEL_MAX_NUDGES` (3), `ARIEL_OPEN_URL`. |
 
 ## 10. Check that she's back
 
@@ -256,6 +256,7 @@ On Linux, set `ARIEL_AGE=/usr/bin/age` in both units: the nightly job defaults t
 - [ ] `/memory` and `/work` show the memories and projects
 - [ ] **VOICE.ON**: she speaks. **TALK**: she hears. On `/voice`, **CONVERSATION** works.
 - [ ] `uv run ariel calendar show 7` lists real events
+- [ ] `uv run ariel brief --push` reaches the phone (topic `ariel`), and tapping it opens Ariel
 - [ ] `uv run ariel backup` → stored on Sol, and a restore test from that copy passes
 - [ ] trigger the nightly job once (`launchctl kickstart …` or `systemctl start ariel-nightly`) and
       check `~/ariel-data/nightly.json` reports no failures

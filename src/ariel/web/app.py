@@ -67,9 +67,10 @@ def check_choices(m: MemoryIn | MemoryEdit) -> None:
 
 
 EPISODE_CHECK = 5 * 60
+INITIATIVE_CHECK = 5 * 60
 
 
-def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=None) -> FastAPI:
+def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=None, initiative=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         async def diary():  # turn conversations that have gone quiet into diary entries (M4)
@@ -79,9 +80,17 @@ def create_app(ariel: Ariel, store: Store, password_hash: str | None, episodes=N
                     await episodes.run_due()
                 except Exception as e:
                     log.warning("episode loop: %r", e)
-        task = asyncio.create_task(diary()) if episodes else None
+        async def puck():  # the morning brief and nudges to the phone (D6)
+            while True:
+                await asyncio.sleep(INITIATIVE_CHECK)
+                try:
+                    for n in await initiative.tick():
+                        log.info("sent %s %s", n["kind"], n["key"])
+                except Exception as e:
+                    log.warning("initiative loop: %r", e)
+        tasks = [asyncio.create_task(job()) for job, on in ((diary, episodes), (puck, initiative)) if on]
         yield
-        if task:
+        for task in tasks:
             task.cancel()
 
     app = FastAPI(title="Ariel", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)

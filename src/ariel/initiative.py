@@ -1,0 +1,237 @@
+"""Puck: Ariel's initiative (D6). A morning brief, and a few well-timed nudges during the day, pushed to
+Boris's phone through Thebe (ntfy). Tapping a notification opens Ariel.
+
+Code decides when and whether there is a reason (deterministic, testable); Ariel writes the words in her
+own voice, and may decide a nudge isn't worth sending. Hard limits, in code: at most MAX_NUDGES a day,
+nothing in quiet hours, never the same nudge twice. Everything sent is kept (`notifications`), so her next
+conversation knows what she told Boris this morning.
+
+Privacy: Thebe forwards only a message id upstream (ntfy.sh → Apple push); the phone fetches the text
+from Thebe itself, so the content stays home.
+"""
+
+import asyncio
+import json
+import logging
+import os
+import re
+import sqlite3
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+log = logging.getLogger(__name__)
+
+NOTIFY_URL = os.environ.get("ARIEL_NOTIFY_URL", "http://192.168.1.41:8081/ariel")
+OPEN_URL = os.environ.get("ARIEL_OPEN_URL", "https://ariel.sol.lan")
+BRIEF_AT = os.environ.get("ARIEL_BRIEF_TIME", "07:30")
+QUIET = os.environ.get("ARIEL_QUIET_HOURS", "22:00-08:00")
+MAX_NUDGES = int(os.environ.get("ARIEL_MAX_NUDGES", "3"))
+STALE_DAYS = 5          # a focus project untouched this long is worth a word
+SOON_MINUTES = (30, 75)  # an appointment starting in this window gets a heads-up
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS notifications (
+    id    INTEGER PRIMARY KEY,
+    kind  TEXT NOT NULL,      -- brief, nudge, skipped (a nudge Ariel chose not to send), brief-asked
+    key   TEXT NOT NULL,      -- what it was about: brief:2026-12-24, overdue:t12, … (never sent twice)
+    title TEXT NOT NULL,
+    text  TEXT NOT NULL,
+    at    REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notifications_at ON notifications (at);
+"""
+
+BRIEF_ASK = """[Morning brief, written by you for Boris's phone. Not a conversation: nobody asked yet.]
+Write this morning's brief from what you know: today's calendar, tasks due or overdue, this week's focus,
+anything worth a heads-up. In your own voice, warm and short: at most 5 short lines, plain text (no
+markdown, no lists with symbols), under 600 characters. If the day is empty, say so in a line, and mention
+the one thing worth doing. Language: {language}. Today is {today}."""
+
+NUDGE_ASK = """[A possible nudge to Boris's phone, written by you. Not a conversation.]
+Reason: {reason}
+Write one short notification (at most 2 sentences, under 220 characters, plain text) that says why now,
+in your own voice, kind and not naggy. If, knowing Boris, this isn't worth interrupting for right now,
+answer exactly SKIP. Language: {language}. Now: {now}."""
+
+WORDS = {
+    "French": {"je", "tu", "est", "pas", "que", "les", "une", "des", "pour", "avec", "moi", "c'est", "mais", "oui"},
+    "Dutch": {"het", "een", "ik", "niet", "wat", "maar", "voor", "mijn", "dat", "ook", "heb", "jij", "goed"},
+    "English": {"the", "and", "you", "is", "my", "what", "have", "it's", "for", "with", "this", "that", "yes"},
+}
+
+
+@dataclass
+class Reason:
+    key: str     # dedupe key: one nudge per reason, ever
+    text: str    # for Ariel: what and why now
+    rank: int    # lower first
+
+
+def hhmm(value: str) -> tuple[int, int]:
+    h, m = value.split(":")
+    return int(h), int(m)
+
+
+def quiet(now: datetime, hours: str = QUIET) -> bool:
+    start, end = (hhmm(x) for x in hours.split("-"))
+    t = (now.hour, now.minute)
+    return (start <= t or t < end) if start > end else (start <= t < end)
+
+
+def language(texts: list[str]) -> str:
+    """The language Boris mostly writes in lately (rough word counts); English when unclear (D2)."""
+    counts = {lang: 0 for lang in WORDS}
+    for t in texts:
+        for w in re.findall(r"[a-zà-ÿ']+", t.lower()):
+            for lang, words in WORDS.items():
+                counts[lang] += w in words
+    best = max(counts, key=counts.get)
+    return best if counts[best] >= 3 else "English"
+
+
+class Initiative:
+    def __init__(self, ariel, notify=None):
+        self.ariel = ariel
+        self.db: sqlite3.Connection = ariel.store.db
+        self.tz = ZoneInfo(ariel.settings.timezone)
+        self.notify = notify or push
+        self.db.executescript(SCHEMA)
+        ariel.initiative = self
+
+    # what was sent
+
+    def sent(self, since: float) -> list[dict]:
+        return [dict(r) for r in self.db.execute(
+            "SELECT * FROM notifications WHERE at >= ? ORDER BY id", (since,))]
+
+    def was_sent(self, key: str) -> bool:
+        return self.db.execute("SELECT 1 FROM notifications WHERE key = ?", (key,)).fetchone() is not None
+
+    def today_text(self, now: datetime) -> str:
+        """For the system prompt of a new conversation: what Ariel already told Boris today."""
+        start = datetime.combine(now.date(), datetime.min.time(), self.tz).timestamp()
+        items = self.sent(start)
+        if not items:
+            return ""
+        lines = ["# What you already sent Boris today (phone notifications)", ""]
+        lines += [f"- {datetime.fromtimestamp(n['at'], self.tz):%H:%M} {n['kind']}: {n['text']}" for n in items]
+        return "\n".join(lines)
+
+    # reasons for a nudge (code, not the model)
+
+    def reasons(self, now: datetime) -> list[Reason]:
+        today, work, out = now.date(), self.ariel.work, []
+        for t in work.tasks(due_before=(today - timedelta(days=1)).isoformat()):
+            out.append(Reason(f"overdue:t{t['id']}:{today}", f"task t{t['id']} \"{t['title']}\" was due {t['due']} "
+                              f"and is still open", 1))
+        if now.hour >= 15:
+            for t in work.tasks(due_before=today.isoformat()):
+                if t["due"] == today.isoformat():
+                    out.append(Reason(f"today:t{t['id']}", f"task t{t['id']} \"{t['title']}\" is due today and "
+                                      "still open; the afternoon is going", 2))
+        for p in work.projects(("active",)):
+            if p["focus"]:
+                idle = (now.timestamp() - p["updated_at"]) / 86400
+                if idle >= STALE_DAYS:
+                    out.append(Reason(f"stale:p{p['id']}:{today.isocalendar()[1]}",
+                                      f"focus project p{p['id']} \"{p['name']}\" hasn't moved in {int(idle)} days"
+                                      + (f"; next step: {p['next_step']}" if p["next_step"] else "")
+                                      + (f"; blocked by: {p['blockers']}" if p["blockers"] else ""), 3))
+        cal = self.ariel.calendars
+        if cal and cal.configured:
+            events, _ = cal.events(today, today)
+            for e in events:
+                minutes = (e.start - now).total_seconds() / 60
+                if not e.all_day and SOON_MINUTES[0] <= minutes <= SOON_MINUTES[1] and e.title != "(busy)":
+                    out.append(Reason(f"soon:{e.calendar}:{e.start.isoformat()}",
+                                      f"\"{e.title}\" starts at {e.start:%H:%M} (in {int(minutes)} minutes)"
+                                      + (f", at {e.location}" if e.location else ""), 0))
+        return sorted(out, key=lambda r: r.rank)
+
+    # the two jobs
+
+    async def brief(self, now: datetime, asked: bool = False, test: bool = False) -> dict | None:
+        """The morning brief, once a day, pushed. `asked` (`ariel brief`): a fresh one, shown, not pushed;
+        `test` (`ariel brief --push`): pushed now; neither counts as the morning's."""
+        key = f"brief-test:{now.timestamp()}" if test else f"brief:{now.date()}"
+        if not (asked or test) and self.was_sent(key):
+            return None
+        text = await self.write(BRIEF_ASK.format(language=self.language(), today=f"{now:%A %d %B %Y}"))
+        if not text or text.upper().startswith("SKIP"):
+            if not (asked or test):
+                self.record("skipped", key, "", "", now)  # declined: not asked again every 5 minutes
+            return None
+        if asked:
+            return self.record("brief-asked", f"asked:{now.timestamp()}", "Ariel", text, now)
+        return self.send("brief", key, f"Ariel · {now:%A %d %B}", text, now)
+
+    async def nudge(self, now: datetime) -> dict | None:
+        if quiet(now):
+            return None
+        start = datetime.combine(now.date(), datetime.min.time(), self.tz).timestamp()
+        if sum(n["kind"] == "nudge" for n in self.sent(start)) >= MAX_NUDGES:
+            return None
+        for reason in await asyncio.to_thread(self.reasons, now):
+            if self.was_sent(reason.key):
+                continue
+            text = await self.write(NUDGE_ASK.format(reason=reason.text, language=self.language(),
+                                                     now=f"{now:%A %H:%M}"))
+            if text.strip().upper().startswith("SKIP"):
+                self.record("skipped", reason.key, "", "", now)  # considered once; not asked again
+                continue
+            return self.send("nudge", reason.key, "Ariel", text, now)
+        return None
+
+    async def tick(self, now: datetime | None = None) -> list[dict]:
+        """Called every few minutes by the server: the brief when it's time, then maybe one nudge.
+        The brief is expected, so quiet hours don't apply to it; but it only goes out between BRIEF_AT
+        and noon: a brief arriving after lunch is pointless, so a morning with Ariel down is skipped."""
+        now = now or datetime.now(self.tz)
+        done = []
+        if hhmm(BRIEF_AT) <= (now.hour, now.minute) < (12, 0) and (b := await self.brief(now)):
+            done.append(b)
+        elif (n := await self.nudge(now)):
+            done.append(n)
+        return done
+
+    # helpers
+
+    def language(self) -> str:
+        rows = self.db.execute("SELECT content FROM messages WHERE role = 'user' ORDER BY id DESC LIMIT 30")
+        texts = []
+        for r in rows:
+            content = json.loads(r["content"])
+            if isinstance(content, str):  # tool results are lists: not Boris's words
+                texts.append(content)
+        return language(texts)
+
+    async def write(self, ask: str) -> str:
+        """Ariel's own words: her full character and what she knows, one short reply, nothing stored."""
+        a, s = self.ariel, self.ariel.settings
+        today = datetime.now(self.tz).date()
+        agenda = await asyncio.to_thread(a.calendars.summary, today) if a.calendars else ""
+        from ariel.conversation.context import system_blocks
+        system = system_blocks(s.persona_dir, a.memory.profile(), a.memory.recent_episodes(),
+                               "\n\n".join(x for x in (a.work.summary(today), agenda) if x))
+        return (await a.claude.complete(s.chat_model, "low", system, ask)).strip()
+
+    def send(self, kind: str, key: str, title: str, text: str, now: datetime) -> dict:
+        self.notify(title, text)
+        return self.record(kind, key, title, text, now)
+
+    def record(self, kind: str, key: str, title: str, text: str, now: datetime) -> dict:
+        nid = self.db.execute("INSERT INTO notifications (kind, key, title, text, at) VALUES (?, ?, ?, ?, ?)",
+                              (kind, key, title, text, now.timestamp())).lastrowid
+        return {"id": nid, "kind": kind, "key": key, "title": title, "text": text}
+
+
+def push(title: str, text: str) -> None:
+    """One notification through Thebe (ntfy). Tapping it opens Ariel. Title and options go as query
+    parameters, which carry UTF-8 safely (HTTP headers don't)."""
+    query = urllib.parse.urlencode({"title": title, "click": OPEN_URL, "tags": "crescent_moon"})
+    req = urllib.request.Request(f"{NOTIFY_URL}?{query}", text.encode("utf-8"), method="POST")
+    with urllib.request.urlopen(req, timeout=10) as r:
+        r.read()
