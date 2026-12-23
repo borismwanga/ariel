@@ -77,7 +77,7 @@ tests/            uv run pytest -q   ·   node --test "tests/*.test.mjs"
 ## Interface
 
 Ariel's pages (`/` chat, `/memory` inspector, `/work` projects, `/voice` ring) wear the [OrreryOS](https://github.com/borismwanga/orreryos) look:
-JetBrains Mono, the panel grammar (`// ARIEL.0xM13 — M4`), and the design tokens of all three palettes
+OpenMono Nerd (SIL OFL 1.1), light and dark as the system is, the panel grammar (`// ARIEL.0xM13 — M4`), and the design tokens of all three palettes
 (`static/orrery.css`, a copy of OrreryOS's generated `design-system/dist/tokens.css`).
 
 | Setting | Default | What |

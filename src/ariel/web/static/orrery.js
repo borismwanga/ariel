@@ -1,7 +1,7 @@
-// OrreryOS look for Ariel's pages: the palette (A strict mono · B blue · C mono + signal) and the host code in the
-// headers. The defaults come from the server (/api/ui: ARIEL_PALETTE, ARIEL_HOST_CODE); a palette picked with the
-// PAL button is kept in this browser only, and picking the server's palette again drops it.
-// Loaded in <head>, so the page is drawn in the right palette from the start.
+// OrreryOS look for Ariel's pages: the palette (A strict mono · B blue · C mono + signal, each dark or light as
+// the system is) and the host code in the headers. The defaults come from the server (/api/ui: ARIEL_PALETTE,
+// ARIEL_HOST_CODE); a palette picked with the PAL button is kept in this browser only, and picking the server's
+// palette again drops it. Loaded in <head>, so the page is drawn in the right palette from the start.
 (() => {
   const KEY = "ariel.palette", ORDER = ["a", "b", "c"], root = document.documentElement;
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
@@ -19,6 +19,8 @@
   }
 
   apply(saved() || "a");
+  // light mode follows the system (orrery.css): the theme colour is read again when it changes
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => apply(root.dataset.palette));
   document.addEventListener("DOMContentLoaded", () => { apply(root.dataset.palette); label(); });
   fetch("/api/ui").then((r) => (r.ok ? r.json() : null)).then((ui) => {
     if (!ui) return;

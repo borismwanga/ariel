@@ -53,7 +53,8 @@
       }
       new ResizeObserver(() => this.resize()).observe(canvas);
       new MutationObserver(() => this.draw()).observe(document.documentElement,
-        { attributes: true, attributeFilter: ["data-palette"] });
+        { attributes: true, attributeFilter: ["data-palette", "data-mode"] });
+      matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => this.draw());   // light mode
     }
 
     resize() {
