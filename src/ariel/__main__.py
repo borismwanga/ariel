@@ -1,10 +1,11 @@
-"""Command line: serve, chat, memory (…), episodes, nightly, backup, set-key, set-password."""
+"""Command line: serve, chat, memory (…), calendar (…), episodes, nightly, backup, set-key, set-password."""
 
 import argparse
 import asyncio
 import getpass
 import sys
 
+from ariel.calendars import Calendars
 from ariel.config import Settings, read_secret, write_secret
 from ariel.conversation.turn import Ariel, Event
 from ariel.memory.embed import Embedder
@@ -28,8 +29,41 @@ def open_memory(settings: Settings) -> tuple[Store, Memory, Embedder]:
 def build(settings: Settings) -> tuple[Ariel, Store]:
     store, memory, embedder = open_memory(settings)
     claude = Claude(read_secret(API_KEY))
-    ariel = Ariel(settings, store, claude, memory, EffortClassifier(embedder), Reflector(claude, memory))
+    ariel = Ariel(settings, store, claude, memory, EffortClassifier(embedder), Reflector(claude, memory),
+                  calendars=Calendars(settings))
     return ariel, store
+
+
+def calendar_command(settings: Settings, args: argparse.Namespace) -> None:
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from ariel import calendars
+    path = settings.data_dir / "secrets.env"
+    tz = ZoneInfo(settings.timezone)
+    today = datetime.now(tz).date()
+    if args.action == "add":
+        url = getpass.getpass(f"Private ICS address for '{args.name}' (input hidden): ")
+        calendars.add(args.name, url, path)
+        cal = Calendars(settings)
+        events, errors = cal.events(today, today + timedelta(days=13))
+        if args.name.lower() in errors:
+            sys.exit(f"Stored, but it can't be read: {errors[args.name.lower()]}")
+        print(f"Stored '{args.name}'. Readable: {sum(e.calendar == args.name.lower() for e in events)} events "
+              "in the next two weeks.")
+    elif args.action == "list":
+        print("\n".join(calendars.names(path)) or "No calendars connected.")
+    elif args.action == "remove":
+        print("removed" if calendars.remove(args.name, path) else f"no calendar '{args.name}'")
+    elif args.action == "show":
+        cal = Calendars(settings)
+        events, errors = cal.events(today, today + timedelta(days=args.days - 1))
+        for e in events:
+            print(e.describe(tz, today))
+        for name, err in errors.items():
+            print(f"! {name}: {err}")
+        if not events and not errors:
+            print("Nothing scheduled." if cal.configured else "No calendars connected.")
 
 
 def diary(ariel: Ariel) -> Episodes:
@@ -159,6 +193,13 @@ def main() -> None:
         mem_sub.add_parser(name, help=text).add_argument("id", type=int)
     mem_sub.add_parser("reindex", help="embed memories added while Ollama was down")
 
+    cal = sub.add_parser("calendar", help="connect calendars (read-only, private ICS addresses)")
+    cal_sub = cal.add_subparsers(dest="action", required=True)
+    cal_sub.add_parser("add", help="store a calendar's private ICS address (asked with hidden input)").add_argument(
+        "name", help="a short name, e.g. personal, work, outlook")
+    cal_sub.add_parser("list", help="connected calendars (names only)")
+    cal_sub.add_parser("remove", help="forget a calendar").add_argument("name")
+    cal_sub.add_parser("show", help="upcoming events").add_argument("days", type=int, nargs="?", default=7)
     ep = sub.add_parser("episodes", help="write diary entries for quiet conversations now")
     ep.add_argument("--quiet", type=int, default=30, help="minutes of silence before a conversation counts (default 30)")
     sub.add_parser("nightly", help="episodes, encrypted backup to Sol, consolidation (launchd runs it at 03:30)")
@@ -176,6 +217,8 @@ def main() -> None:
         asyncio.run(chat(settings, args.new))
     elif args.command == "memory":
         memory_command(settings, args)
+    elif args.command == "calendar":
+        calendar_command(settings, args)
     elif args.command == "episodes":
         ariel, _ = build(settings)
         for mid in asyncio.run(diary(ariel).run_due(quiet=args.quiet * 60)):

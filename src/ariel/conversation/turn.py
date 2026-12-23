@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from ariel.calendars import Calendars
 from ariel.config import Settings
 from ariel.conversation.context import ids_in, system_blocks, turn_note
 from ariel.conversation.tools import ALL_TOOLS, run_tool
@@ -42,10 +43,12 @@ class Event:
 
 class Ariel:
     def __init__(self, settings: Settings, store: Store, claude: Claude, memory: Memory,
-                 effort: EffortClassifier, reflector: Reflector | None = None, work: Work | None = None):
+                 effort: EffortClassifier, reflector: Reflector | None = None, work: Work | None = None,
+                 calendars: Calendars | None = None):
         self.settings, self.store, self.claude = settings, store, claude
         self.memory, self.effort, self.reflector = memory, effort, reflector
         self.work = work or Work(store.db)
+        self.calendars = calendars
         self.tz = ZoneInfo(settings.timezone)
         self.background: set[asyncio.Task] = set()
 
@@ -66,8 +69,10 @@ class Ariel:
         history = self.store.api_messages(conversation_id)
         system = self.store.system(conversation_id)
         if system is None:
+            today = datetime.now(self.tz).date()
+            agenda = await asyncio.to_thread(self.calendars.summary, today) if self.calendars else ""
             system = system_blocks(s.persona_dir, self.memory.profile(), self.memory.recent_episodes(),
-                                   self.work.summary(datetime.now(self.tz).date()))
+                                   "\n\n".join(x for x in (self.work.summary(today), agenda) if x))
             self.store.freeze_system(conversation_id, system)
 
         level, reason = await asyncio.to_thread(self.effort.classify, text)
@@ -114,7 +119,7 @@ class Ariel:
             results = []
             for block in tool_uses:
                 outcome = run_tool(self.memory, block["name"], block.get("input"), conversation_id,
-                                   evidence=text, tz=self.tz, work=self.work)
+                                   evidence=text, tz=self.tz, work=self.work, calendars=self.calendars)
                 results.append({"type": "tool_result", "tool_use_id": block["id"], "content": outcome.result,
                                 **({"is_error": True} if outcome.is_error else {})})
                 if outcome.event:

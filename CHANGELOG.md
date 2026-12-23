@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2026-12-23 (V1 · calendars, read-only)
+- **Calendars through private iCal addresses (D13):** Google, Outlook.com, and Microsoft 365 (also as
+  free/busy only).
+  - [calendars.py](src/ariel/calendars.py) fetches each feed (10-minute cache), expands recurring
+    events with their exceptions, skips cancelled ones, and converts to Brussels time. All-day events
+    and "busy" blocks are handled. A broken feed doesn't hide the others.
+- **Addresses are secrets:**
+  - `ariel calendar add NAME` asks for the address with hidden input and checks it can be read.
+  - `ariel calendar list | remove NAME | show [days]` manage and show them.
+  - `config.remove_secret` was added.
+- **Ariel:** every new conversation starts with today and tomorrow. The **calendar tool** reads any
+  range (up to 62 days). Her capabilities say how to plan with it, not to guess busy blocks, and that
+  she can read but not change events.
+- Live test (made-up agenda): "Aide-moi à organiser demain" → a plan around the stand-up, the work
+  "busy" block and the dentist, with the bank call first because it's Christmas Eve, Vega's next step
+  in the morning focus block, and time to get to the dentist.
+- Dependencies: `icalendar`, `recurring-ical-events`.
+- Tests: 64 Python.
+
 ## 2026-12-20 (V1 · projects and tasks)
 - **Projects and tasks** ([work.py](src/ariel/work.py)), in Ariel's database:
   - **Projects:** name, area, status (active / paused / done / dropped), this week's focus, next step,

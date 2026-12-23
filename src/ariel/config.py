@@ -68,14 +68,28 @@ def read_secret(name: str, path: Path | None = None) -> str | None:
     return value or _read_file(path or secrets_path()).get(name) or None
 
 
-def write_secret(name: str, value: str, path: Path | None = None) -> Path:
-    """Set one secret in the secrets file, which is created and kept readable by its owner only."""
-    path = path or secrets_path()
+def _write_file(path: Path, pairs: dict[str, str]) -> None:
+    """Rewrite the secrets file atomically, readable by its owner only."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    pairs = _read_file(path) | {name: value}
     tmp = path.with_suffix(".tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.writelines(f"{k}={v}\n" for k, v in pairs.items())
     os.replace(tmp, path)
+
+
+def write_secret(name: str, value: str, path: Path | None = None) -> Path:
+    """Set one secret in the secrets file, which is created and kept readable by its owner only."""
+    path = path or secrets_path()
+    _write_file(path, _read_file(path) | {name: value})
     return path
+
+
+def remove_secret(name: str, path: Path | None = None) -> bool:
+    path = path or secrets_path()
+    pairs = _read_file(path)
+    if name not in pairs:
+        return False
+    del pairs[name]
+    _write_file(path, pairs)
+    return True

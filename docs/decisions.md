@@ -282,6 +282,27 @@ the cloud (Boris's choice), and local engines were tested to be sure.
 - **Plan:** the free plan (10,000 characters a month) covers testing only. Daily voice use needs a paid
   plan. The cheapest is enough for a designed voice; only Library voices need Creator.
 
+## D13 · Calendars: read-only through private iCal (ICS) addresses
+**Decided 2026-12-23.**
+- **One mechanism for every calendar:**
+  - Google: *Settings → the calendar → Integrate calendar → Secret address in iCal format*.
+  - Outlook.com and Microsoft 365: *Settings → Calendar → Shared calendars → Publish a calendar → ICS*.
+  - A work calendar can be published as **free/busy only**, which is the D5 plan for the work account.
+- **Why not OAuth (yet):** no Google Cloud project or app registration, no browser sign-in to maintain
+  on a headless Mac, and read-only by construction. Writing events, if ever needed, will need OAuth.
+- **An ICS address is a credential** (whoever has it can read the calendar). It is stored in
+  `secrets.env` as `calendar-<name>`, added with hidden input (`ariel calendar add NAME`), and never
+  shown back.
+- Feeds are fetched on demand and cached for 10 minutes. Recurring events are expanded with their
+  exceptions; cancelled events are skipped. A broken feed is reported without hiding the others.
+- **Ariel's view:**
+  - Every new conversation starts with today and tomorrow.
+  - The `calendar` tool reads any range of up to 62 days.
+  - She plans around fixed events and never guesses what a "busy" block is.
+- Live test on a made-up agenda: "Aide-moi à organiser demain" combined the events, a task due tomorrow
+  and a project's next step. She noticed it was Christmas Eve (banks close early) and left travel time
+  before the dentist.
+
 ## D7 · Other people at home
 **Open.** Deferred. This has to be settled before any ambient listening (V3): multi-user handling,
 consent, and never storing other people's speech.

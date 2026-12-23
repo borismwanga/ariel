@@ -133,6 +133,21 @@ TOOLS = [
         },
     },
     {
+        "name": "calendar",
+        "description": (
+            "Read Boris's calendars (read-only) between two dates, inclusive, Boris's local dates "
+            "(YYYY-MM-DD). Use it to plan a day, find free time, or answer 'what do I have on…'. At most 62 "
+            "days at a time. A work calendar may only show 'busy' blocks."
+        ),
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {"start": {"type": "string"}, "end": {"type": "string"}},
+            "required": ["start", "end"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "about_me",
         "description": (
             "Read your own documentation, to explain how you are made or why something is the way it is. "
@@ -275,10 +290,27 @@ def run_work(work: Work, name: str, args: dict, conversation_id: int, today: dat
     return ToolOutcome(f"Unknown work tool '{name}'.", True, None)
 
 
+def run_calendar(calendars, args: dict, tz) -> ToolOutcome:
+    if calendars is None or not calendars.configured:
+        return ToolOutcome("No calendars are connected yet (Boris adds them with `ariel calendar add`).", True, None)
+    try:
+        start, end = date.fromisoformat(args.get("start", "")), date.fromisoformat(args.get("end", ""))
+        events, errors = calendars.events(start, end)
+    except (TypeError, ValueError) as e:
+        return ToolOutcome(f"Invalid input: {e}. Dates look like 2026-12-23.", True, None)
+    today = datetime.now(tz).date()
+    lines = [e.describe(calendars.tz, today) for e in events] or ["Nothing scheduled between those dates."]
+    lines += [f"(calendar '{n}' couldn't be read: {err})" for n, err in errors.items()]
+    return ToolOutcome("\n".join(lines), False,
+                       {"action": "recalled", "query": f"calendar {start} → {end}", "count": len(events)})
+
+
 def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
-             evidence: str | None = None, tz=None, work: Work | None = None) -> ToolOutcome:
+             evidence: str | None = None, tz=None, work: Work | None = None, calendars=None) -> ToolOutcome:
     if not isinstance(args, dict):
         return ToolOutcome("Invalid input: expected an object.", True, None)
+    if name == "calendar":
+        return run_calendar(calendars, args, tz)
     if name in ("work_view", "project", "task"):
         if work is None:
             return ToolOutcome("Projects and tasks aren't available here.", True, None)
@@ -334,4 +366,4 @@ def run_tool(memory: Memory, name: str, args: object, conversation_id: int,
         return ToolOutcome(f"Stored as m{mid}.{note}", False,
                            {"action": "remembered", "id": mid, "content": content.strip(), "replaces": replaces})
     return ToolOutcome(f"Unknown tool '{name}'. Available: recall, remember, episodes, about_me, "
-                       "work_view, project, task.", True, None)
+                       "work_view, project, task, calendar.", True, None)
