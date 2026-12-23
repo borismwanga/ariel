@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-12-23 (runbook)
+- **[deploy/RUNBOOK.md](deploy/RUNBOOK.md): rebuild or migrate Ariel from a blank machine.** Checked
+  against the running Uranus. It covers:
+  - what she's made of (only the memory backup and the backup key can't be rebuilt);
+  - preparing macOS, with the exact hardening the self-deleting scripts had applied (power, firewall,
+    key-only SSH, FileVault, Private Wi-Fi Address off), or a **Linux VM on Sol** (packages, ufw, disk
+    encryption choice, systemd units and timer);
+  - code, memory restore, **every secret** and how to set it, services, the firewall exception;
+  - network: router, AdGuard, NPM with `proxy_buffering off`, known_hosts, the phone's CA;
+  - backups to Sol: new upload key, replacing the `from=` line;
+  - accounts and calendars: click paths for Google and Outlook ICS, the **Entra app registration** for
+    the work calendar, Anthropic spend limit and web search, ElevenLabs voice;
+  - a check-list, and retiring the old machine.
+- The deploy guide links to it, and its secrets line is completed.
+
 ## 2026-12-23 (work calendar by signing in)
 - My work Microsoft 365 can't publish an ICS address outside the organisation, so it **signs in instead**
   ([graph.py](src/ariel/graph.py), D13).

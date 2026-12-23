@@ -53,6 +53,7 @@ across days, has opinions of her own, and knows when to stay quiet.
 | [CHANGELOG.md](CHANGELOG.md) | Project log, newest first |
 | [persona/](persona/) | Ariel's character bible and current capabilities: her system prompt |
 | [deploy/uranus/](deploy/uranus/README.md) | How she runs on Uranus: setup, service, everyday commands |
+| [deploy/RUNBOOK.md](deploy/RUNBOOK.md) | **Rebuild or migrate Ariel** from a blank machine (macOS or a Linux VM on Sol): every step, secret and outside setting |
 
 ## Code
 

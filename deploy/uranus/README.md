@@ -1,11 +1,14 @@
 # Running Ariel on Uranus
 
+> Rebuilding or moving Ariel to another machine (e.g. a VM on Sol): follow [../RUNBOOK.md](../RUNBOOK.md).
+> It covers everything from a blank machine, including what lives outside the repo.
+
 | Item | Where |
 |---|---|
 | Code | `~/ariel` (for now synced from Earth with `tar`; a git clone once Uranus has GitHub access) |
 | Python environment | `~/ariel/.venv`, built by `uv sync` (Python 3.12) |
 | Data | `~/ariel-data/` (`ariel.db`, `logs/`, `taste/`, `backups/`, `nightly.json`), never in git |
-| Secrets | `~/ariel-data/secrets.env`, mode 600, on the FileVault disk: `anthropic-api-key`, `login-hash`. Not the Keychain, which is locked in SSH sessions. |
+| Secrets | `~/ariel-data/secrets.env`, mode 600, on the FileVault disk: `anthropic-api-key`, `login-hash`, `elevenlabs-api-key`, `backup-recipient`, `calendar-<name>`, `msgraph-<name>` (the full table is in [RUNBOOK.md §5](../RUNBOOK.md#5-secrets)). Not the Keychain, which is locked in SSH sessions. |
 | Service | LaunchAgent `lan.sol.ariel`, port 8740 |
 | Address | `https://ariel.sol.lan` through Io (NPM on Jupiter) → `192.168.1.46:8740` |
 
