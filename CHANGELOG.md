@@ -25,7 +25,10 @@ Newest first.
   costs a Claude call every 5 minutes.
 - Uranus was off from 20 to 23 December, so the nightly job didn't run. A backup was taken by hand
   (`ariel-2026-12-23-2312`, on Sol).
-- Tests: 101 Python.
+- Local Network allowed for Python on Uranus (2026-12-23): the service now reaches Sol and Jupiter, the
+  alerts are being copied, and a test brief reached the phone through Thebe.
+- Notification titles follow her language ("Ariel · mercredi 23 décembre", "Ariel · ta semaine").
+- Tests: 102 Python.
 
 ## 2026-12-23 (weekly review; reading how she is made)
 - **Weekly review (D6):** Sunday from 18:00 until quiet hours, once a week, pushed to the phone. It's

@@ -46,6 +46,13 @@ def test_quiet_hours_cross_midnight():
     assert quiet(at(13), "12:00-14:00") and not quiet(at(15), "12:00-14:00")
 
 
+def test_titles_follow_her_language():
+    assert initiative.day_title(at(9), "French") == "Ariel · jeudi 24 décembre"
+    assert initiative.day_title(at(9), "Dutch") == "Ariel · donderdag 24 december"
+    assert initiative.day_title(at(9), "English") == "Ariel · Thursday 24 December"
+    assert initiative.week_title("French") == "Ariel · ta semaine"
+
+
 def test_language_follows_boris():
     assert language(["je pense que c'est pas mal", "oui mais pour moi"]) == "French"
     assert language(["ik heb het niet gezien maar goed"]) == "Dutch"

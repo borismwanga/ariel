@@ -74,6 +74,26 @@ WORDS = {
     "English": {"the", "and", "you", "is", "my", "what", "have", "it's", "for", "with", "this", "that", "yes"},
 }
 
+TITLES = {  # notification titles in Ariel's language: weekdays, months, the weekly review
+    "French": (("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
+               ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+                "octobre", "novembre", "décembre"), "ta semaine"),
+    "Dutch": (("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
+              ("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september",
+               "oktober", "november", "december"), "je week"),
+}
+
+
+def day_title(now: datetime, lang: str) -> str:
+    if lang not in TITLES:
+        return f"Ariel · {now:%A %d %B}"
+    days, months, _ = TITLES[lang]
+    return f"Ariel · {days[now.weekday()]} {now.day} {months[now.month - 1]}"
+
+
+def week_title(lang: str) -> str:
+    return f"Ariel · {TITLES[lang][2] if lang in TITLES else 'your week'}"
+
 
 @dataclass
 class Reason:
@@ -174,14 +194,15 @@ class Initiative:
         key = f"brief-test:{now.timestamp()}" if test else f"brief:{now.date()}"
         if not (asked or test) and self.was_sent(key):
             return None
-        text = await self.write(BRIEF_ASK.format(language=self.language(), today=f"{now:%A %d %B %Y}"))
+        lang = self.language()
+        text = await self.write(BRIEF_ASK.format(language=lang, today=f"{now:%A %d %B %Y}"))
         if not text or text.upper().startswith("SKIP"):
             if not (asked or test):
                 self.record("skipped", key, "", "", now)  # declined: not asked again every 5 minutes
             return None
         if asked:
             return self.record("brief-asked", f"asked:{now.timestamp()}", "Ariel", text, now)
-        return self.send("brief", key, f"Ariel · {now:%A %d %B}", text, now)
+        return self.send("brief", key, day_title(now, lang), text, now)
 
     def review_due(self, now: datetime) -> bool:
         day, at = REVIEW_AT.split()
@@ -232,14 +253,15 @@ class Initiative:
         if not asked and self.was_sent(key):
             return None
         facts = await asyncio.to_thread(self.week_facts, now)
-        text = await self.write(REVIEW_ASK.format(language=self.language(), today=f"{now:%A %d %B %Y}", facts=facts))
+        lang = self.language()
+        text = await self.write(REVIEW_ASK.format(language=lang, today=f"{now:%A %d %B %Y}", facts=facts))
         if not text or text.upper().startswith("SKIP"):
             if not asked:
                 self.record("skipped", key, "", "", now)
             return None
         if asked:
             return self.record("review-asked", f"asked:{now.timestamp()}", "Ariel", text, now)
-        return self.send("review", key, "Ariel · your week", text, now)
+        return self.send("review", key, week_title(lang), text, now)
 
     async def nudge(self, now: datetime) -> dict | None:
         if quiet(now):
